@@ -47,8 +47,6 @@ export function WorkspacePage() {
   const [mode, setMode] = useState<Mode>('generating')
   const [chatInput, setChatInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const [showFeedback, setShowFeedback] = useState(false)
-  const [feedback, setFeedback] = useState('')
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const esRef = useRef<EventSource | null>(null)
@@ -132,36 +130,11 @@ export function WorkspacePage() {
     } else {
       // All steps done — switch to modify mode
       setMode('modifying')
-      setMessages(prev => [...prev, { type: 'system', text: '✅ 页面已生成。你可以在下方输入修改意见继续调整。' } as ChatMsg])
+      setMessages(prev => [...prev, { type: 'system', text: '✅ 页面已生成，在下方输入修改意见继续调整。' } as ChatMsg])
     }
   }
 
-  const handleBack = () => {
-    setShowFeedback(true)
-  }
-
-  const handleBackWithFeedback = async () => {
-    if (!id) return
-    setShowFeedback(false)
-    setBusy(true)
-    try {
-      const result = await stepBack(id, feedback || '请重新执行')
-      setFeedback('')
-      // Remove the last step doc + system message
-      setMessages(prev => {
-        const idx = prev.findLastIndex(m => isStepDoc(m) && (m as StepDoc).step === STEPS[currentStepIdx])
-        if (idx >= 0) return prev.slice(0, idx)
-        return prev
-      })
-      // Re-run the step
-      const backIdx = STEPS.indexOf(result.back_to as StepName)
-      runStep(backIdx)
-    } catch {
-      setBusy(false)
-    }
-  }
-
-  // ── Modify chat ───────────────────────────────
+  // ── Chat submit (works in both generating & modifying modes) ──
 
   const handleChatSubmit = async () => {
     if (!id || !chatInput.trim() || busy) return
@@ -169,15 +142,32 @@ export function WorkspacePage() {
     setChatInput('')
     setMessages(prev => [...prev, { type: 'user', text } as ChatMsg])
     setBusy(true)
-    try {
-      const result = await submitModification(id, text)
-      setMessages(prev => [...prev, { type: 'agent', text: result.error ? `修改失败：${result.error}` : '已完成修改，预览已更新' } as ChatMsg])
-      // Refresh iframe
-      if (result.preview_url) {
-        setPreviewUrl(result.preview_url + '?t=' + Date.now())
+
+    if (mode === 'generating') {
+      // During generation: send feedback to re-run current step
+      try {
+        const result = await stepBack(id, text)
+        // Remove current step's messages
+        setMessages(prev => {
+          const idx = prev.findLastIndex(m => isStepDoc(m) && (m as StepDoc).step === STEPS[currentStepIdx])
+          return idx >= 0 ? prev.slice(0, idx) : prev
+        })
+        const backIdx = STEPS.indexOf(result.back_to as StepName)
+        runStep(backIdx)
+      } catch {
+        setMessages(prev => [...prev, { type: 'agent', text: '操作失败，请重试' } as ChatMsg])
       }
-    } catch {
-      setMessages(prev => [...prev, { type: 'agent', text: '修改失败，请重试' } as ChatMsg])
+    } else {
+      // Modifying mode: send as modification
+      try {
+        const result = await submitModification(id, text)
+        setMessages(prev => [...prev, { type: 'agent', text: result.error ? `修改失败：${result.error}` : '已完成修改，预览已更新' } as ChatMsg])
+        if (result.preview_url) {
+          setPreviewUrl(result.preview_url + '?t=' + Date.now())
+        }
+      } catch {
+        setMessages(prev => [...prev, { type: 'agent', text: '修改失败，请重试' } as ChatMsg])
+      }
     }
     setBusy(false)
   }
@@ -232,24 +222,15 @@ export function WorkspacePage() {
                       )}
                     </div>
 
-                    {/* Confirm / Back buttons for the active completed step */}
+                    {/* Confirm button for the active completed step */}
                     {step.status === 'done' && step.step === currentStep && mode === 'generating' && (
                       <div className="flex gap-2 mt-2">
-                        {currentStepIdx > 0 && (
-                          <button
-                            onClick={handleBack}
-                            disabled={busy}
-                            className="flex-1 py-1.5 text-xs border border-zinc-300 rounded-lg text-zinc-600 hover:bg-zinc-50 transition-colors"
-                          >
-                            ← 返回修改
-                          </button>
-                        )}
                         <button
                           onClick={handleConfirm}
                           disabled={busy}
                           className="flex-1 py-1.5 text-xs bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 transition-colors"
                         >
-                          {currentStepIdx < STEPS.length - 1 ? '确认，继续 →' : '开始预览 →'}
+                          {currentStepIdx < STEPS.length - 1 ? '确认，继续下一步 →' : '完成，开始预览 →'}
                         </button>
                       </div>
                     )}
@@ -274,29 +255,21 @@ export function WorkspacePage() {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Chat input (modify mode) */}
-          {mode === 'modifying' && (
-            <form
-              onSubmit={e => { e.preventDefault(); handleChatSubmit() }}
-              className="border-t border-zinc-200 p-3"
-            >
-              <input
-                value={chatInput}
-                onChange={e => setChatInput(e.target.value)}
-                placeholder="输入修改意见... (Enter 发送)"
-                disabled={busy}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    handleChatSubmit()
-                  }
-                }}
-                className="w-full bg-zinc-100 border border-zinc-200 rounded-lg px-3 py-2 text-sm
-                           text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400
-                           disabled:opacity-50"
-              />
-            </form>
-          )}
+          {/* Always-visible chat input */}
+          <form
+            onSubmit={e => { e.preventDefault(); handleChatSubmit() }}
+            className="border-t border-zinc-200 p-3"
+          >
+            <input
+              value={chatInput}
+              onChange={e => setChatInput(e.target.value)}
+              placeholder={mode === 'generating' ? '输入修改意见重新执行当前步骤... (Enter 发送)' : '输入修改意见... (Enter 发送)'}
+              disabled={busy}
+              className="w-full bg-zinc-100 border border-zinc-200 rounded-lg px-3 py-2 text-sm
+                         text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400
+                         disabled:opacity-50"
+            />
+          </form>
         </div>
 
         {/* ── Right Panel: preview ── */}
@@ -312,32 +285,6 @@ export function WorkspacePage() {
           )}
         </div>
       </div>
-
-      {/* Feedback modal */}
-      {showFeedback && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowFeedback(false)} />
-          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-96 shadow-2xl">
-            <h3 className="text-sm font-medium text-zinc-800 mb-2">修改需求</h3>
-            <p className="text-xs text-zinc-500 mb-4">请描述需要调整的地方，AI 将重新执行当前步骤。</p>
-            <textarea
-              value={feedback}
-              onChange={e => setFeedback(e.target.value)}
-              placeholder="例如：目标用户改成品牌企划人员..."
-              rows={3}
-              className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 resize-none mb-4"
-            />
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowFeedback(false)} className="px-4 py-2 text-xs text-zinc-500 hover:text-zinc-700">
-                取消
-              </button>
-              <button onClick={handleBackWithFeedback} className="px-4 py-2 text-xs bg-zinc-900 text-white rounded-lg hover:bg-zinc-800">
-                确认返回
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
