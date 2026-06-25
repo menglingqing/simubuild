@@ -167,6 +167,9 @@ export function WorkspacePage() {
   // ── Render ────────────────────────────────────
 
   const currentStep = STEPS[currentStepIdx]
+  const currentStepDoc = messages.find(m =>
+    isStepDoc(m) && (m as StepDoc).step === currentStep
+  ) as StepDoc | undefined
 
   return (
     <div className="h-screen flex flex-col bg-white">
@@ -247,6 +250,37 @@ export function WorkspacePage() {
             <div ref={messagesEndRef} />
           </div>
 
+          {/* Agent status bar */}
+          <div className="border-t border-zinc-200 px-4 py-2.5 flex items-center gap-2">
+            {busy ? (
+              <>
+                <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                <span className="text-xs text-zinc-500">
+                  {mode === 'generating'
+                    ? `${STEP_LABEL[currentStep]} Agent 正在执行...`
+                    : '代码修改 Agent 正在修改页面...'}
+                </span>
+              </>
+            ) : currentStepDoc?.status === 'error' ? (
+              <>
+                <span className="text-xs text-red-400 shrink-0">⚠️</span>
+                <span className="text-xs text-red-400">步骤失败 — 输入修改意见后 Enter 重试</span>
+              </>
+            ) : mode === 'generating' && currentStepDoc?.status === 'done' ? (
+              <>
+                <span className="text-xs text-green-500 shrink-0">✓</span>
+                <span className="text-xs text-zinc-500">
+                  {STEP_LABEL[currentStep]}完成 — 请确认或输入修改意见后 Enter
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-xs text-zinc-400 shrink-0">💬</span>
+                <span className="text-xs text-zinc-400">输入修改意见，Enter 发送</span>
+              </>
+            )}
+          </div>
+
           {/* Always-visible chat input */}
           <form
             onSubmit={e => { e.preventDefault(); handleChatSubmit() }}
@@ -255,7 +289,7 @@ export function WorkspacePage() {
             <input
               value={chatInput}
               onChange={e => setChatInput(e.target.value)}
-              placeholder={mode === 'generating' ? '输入修改意见重新执行当前步骤... (Enter 发送)' : '输入修改意见... (Enter 发送)'}
+              placeholder="描述你想要的修改..."
               disabled={busy}
               className="w-full bg-zinc-100 border border-zinc-200 rounded-lg px-3 py-2 text-sm
                          text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400
