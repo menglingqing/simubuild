@@ -137,14 +137,14 @@ export function GeneratingPage() {
         <div className="max-w-lg mx-auto flex gap-1">
           {STEPS.map((step) => {
             const s = stepStates[step]
-            let bg = 'bg-zinc-800'
+            let bg = 'bg-zinc-100'
             if (s.status === 'done') bg = 'bg-green-500'
             else if (s.status === 'error') bg = 'bg-red-500'
             else if (step === currentStep && s.status === 'running') bg = 'bg-blue-500 animate-pulse'
             return (
               <div key={step} className="flex-1">
                 <div className={`h-1 rounded-full ${bg} transition-colors`} />
-                <div className="text-[10px] text-zinc-600 mt-1 text-center">{STEP_LABELS[step as Step]}</div>
+                <div className="text-[10px] text-zinc-400 mt-1 text-center">{STEP_LABELS[step as Step]}</div>
               </div>
             )
           })}
@@ -158,7 +158,7 @@ export function GeneratingPage() {
         {/* Loading */}
         {currentState.status === 'running' && (
           <div className="flex items-center justify-center gap-3 py-12 text-zinc-500">
-            <div className="w-5 h-5 border-2 border-zinc-600 border-t-zinc-300 rounded-full animate-spin" />
+            <div className="w-5 h-5 border-2 border-zinc-300 border-t-zinc-600 rounded-full animate-spin" />
             <span className="text-sm">Agent 正在工作中...</span>
           </div>
         )}
@@ -182,14 +182,14 @@ export function GeneratingPage() {
             {currentStep !== 'understand' && (
               <button
                 onClick={handleBack}
-                className="px-5 py-2.5 border border-zinc-700 rounded-lg text-zinc-300 hover:bg-zinc-800 transition-colors text-sm"
+                className="px-5 py-2.5 border border-zinc-300 rounded-lg text-zinc-700 hover:bg-zinc-100 transition-colors text-sm"
               >
                 ← 返回上一步
               </button>
             )}
             <button
               onClick={handleConfirm}
-              className="px-6 py-2.5 bg-zinc-100 text-zinc-900 rounded-lg font-medium hover:bg-zinc-200 transition-colors text-sm"
+              className="px-6 py-2.5 bg-zinc-900 text-white rounded-lg font-medium hover:bg-zinc-800 transition-colors text-sm"
             >
               {currentStep === 'sandbox' ? '查看预览 →' : '确认，继续下一步 →'}
             </button>
@@ -200,8 +200,8 @@ export function GeneratingPage() {
         {showFeedback && (
           <div className="fixed inset-0 z-50 flex items-center justify-center">
             <div className="absolute inset-0 bg-black/60" onClick={() => setShowFeedback(false)} />
-            <div className="relative bg-zinc-900 border border-zinc-700 rounded-xl p-6 w-96 shadow-2xl">
-              <h3 className="text-sm font-medium text-zinc-200 mb-2">返回上一步</h3>
+            <div className="relative bg-zinc-50 border border-zinc-300 rounded-xl p-6 w-96 shadow-2xl">
+              <h3 className="text-sm font-medium text-zinc-800 mb-2">返回上一步</h3>
               <p className="text-xs text-zinc-500 mb-4">
                 请描述需要调整的地方（可选），AI 将根据你的反馈重新执行。
               </p>
@@ -210,18 +210,18 @@ export function GeneratingPage() {
                 onChange={e => setFeedback(e.target.value)}
                 placeholder="例如：目标用户改成品牌企划人员..."
                 rows={3}
-                className="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 resize-none mb-4"
+                className="w-full bg-zinc-100 border border-zinc-300 rounded-lg px-3 py-2 text-sm text-zinc-800 placeholder-zinc-600 focus:outline-none focus:border-zinc-500 resize-none mb-4"
               />
               <div className="flex justify-end gap-2">
                 <button
                   onClick={() => setShowFeedback(false)}
-                  className="px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                  className="px-4 py-2 text-xs text-zinc-400 hover:text-zinc-800 transition-colors"
                 >
                   取消
                 </button>
                 <button
                   onClick={handleBackWithFeedback}
-                  className="px-4 py-2 text-xs bg-zinc-100 text-zinc-900 rounded-lg hover:bg-zinc-200 transition-colors"
+                  className="px-4 py-2 text-xs bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 transition-colors"
                 >
                   确认返回
                 </button>
@@ -238,8 +238,8 @@ export function GeneratingPage() {
 
 function StepDocument({ step, output }: { step: Step; output: any }) {
   return (
-    <div className="max-w-xl mx-auto bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-4">
-      <h3 className="text-sm font-semibold text-zinc-300 flex items-center gap-2">
+    <div className="max-w-xl mx-auto bg-zinc-50 border border-zinc-200 rounded-xl p-6 space-y-4">
+      <h3 className="text-sm font-semibold text-zinc-700 flex items-center gap-2">
         <span className="w-5 h-5 rounded bg-green-500/20 text-green-400 flex items-center justify-center text-xs">✓</span>
         {STEP_LABELS[step]} — 生成结果
       </h3>
@@ -268,7 +268,7 @@ function UnderstandDoc({ spec }: { spec: Record<string, any> }) {
       {rows.map(([label, value]) => (
         <div key={label} className="flex gap-3 text-sm">
           <span className="text-zinc-500 w-20 shrink-0">{label}</span>
-          <span className="text-zinc-200">{value}</span>
+          <span className="text-zinc-800">{value}</span>
         </div>
       ))}
     </div>
@@ -281,16 +281,16 @@ function ArchitectDoc({ blueprint }: { blueprint: Record<string, any> }) {
     <div className="space-y-4">
       <div className="flex gap-6 text-sm">
         <span className="text-zinc-500">布局</span>
-        <span className="text-zinc-200 font-mono">{blueprint?.layout}</span>
+        <span className="text-zinc-800 font-mono">{blueprint?.layout}</span>
       </div>
       <div>
         <span className="text-xs text-zinc-500 block mb-2">页面区块 ({sections.length})</span>
         <div className="space-y-1">
           {sections.map((s: any) => (
-            <div key={s.id} className="flex items-center gap-3 text-sm bg-zinc-800 rounded-lg px-3 py-2">
-              <span className="text-xs text-zinc-600 w-16">{s.position}</span>
-              <span className="text-zinc-300">{s.name}</span>
-              <span className="text-xs text-zinc-600 ml-auto">{s.component_type}</span>
+            <div key={s.id} className="flex items-center gap-3 text-sm bg-zinc-100 rounded-lg px-3 py-2">
+              <span className="text-xs text-zinc-400 w-16">{s.position}</span>
+              <span className="text-zinc-700">{s.name}</span>
+              <span className="text-xs text-zinc-400 ml-auto">{s.component_type}</span>
               <span className="text-xs text-zinc-700">{s.width_percent}%</span>
             </div>
           ))}
@@ -305,11 +305,11 @@ function GenerateDoc({ info }: { info: Record<string, any> }) {
   return (
     <div className="space-y-2">
       <p className="text-sm text-zinc-400">
-        已生成 <span className="text-zinc-200 font-medium">{info?.file_count || 0}</span> 个文件
+        已生成 <span className="text-zinc-800 font-medium">{info?.file_count || 0}</span> 个文件
       </p>
       <div className="max-h-48 overflow-y-auto space-y-0.5">
         {files.map((f: string) => (
-          <div key={f} className="text-xs text-zinc-500 font-mono bg-zinc-800 rounded px-2 py-1">{f}</div>
+          <div key={f} className="text-xs text-zinc-500 font-mono bg-zinc-100 rounded px-2 py-1">{f}</div>
         ))}
       </div>
     </div>

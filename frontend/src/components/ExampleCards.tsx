@@ -24,10 +24,10 @@ export function ExampleCards({ onSelect }: Props) {
         <button
           key={ex.title}
           onClick={() => onSelect(ex.prompt)}
-          className="text-left p-4 bg-zinc-900 border border-zinc-800 rounded-xl
+          className="text-left p-4 bg-zinc-50 border border-zinc-200 rounded-xl
                      hover:border-zinc-600 transition-colors group"
         >
-          <div className="text-sm font-medium text-zinc-200 group-hover:text-zinc-100">
+          <div className="text-sm font-medium text-zinc-800 group-hover:text-zinc-900">
             {ex.title}
           </div>
           <div className="text-xs text-zinc-500 mt-1 line-clamp-2">

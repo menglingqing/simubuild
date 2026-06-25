@@ -37,7 +37,7 @@ export function PromptInput() {
           }}
           placeholder="例如：帮我做一个服装品牌的仿真顾客决策看板，左边商品池，右边顾客原声"
           rows={3}
-          className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-zinc-100
+          className="w-full bg-zinc-50 border border-zinc-300 rounded-xl px-4 py-3 text-zinc-900
                      placeholder-zinc-500 resize-none focus:outline-none focus:border-zinc-500
                      transition-colors"
         />
@@ -46,8 +46,8 @@ export function PromptInput() {
         <button
           type="submit"
           disabled={loading || prompt.trim().length < 5}
-          className="px-6 py-2.5 bg-zinc-100 text-zinc-900 rounded-lg font-medium
-                     hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed
+          className="px-6 py-2.5 bg-zinc-900 text-white rounded-lg font-medium
+                     hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed
                      transition-all"
         >
           {loading ? '创建中...' : '生成页面'}

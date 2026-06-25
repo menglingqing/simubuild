@@ -46,8 +46,8 @@ export function GenerationSteps({ messages, isDone, error }: Props) {
           <div
             key={step}
             className={`flex items-start gap-4 p-4 rounded-xl transition-all ${
-              isComplete ? 'bg-zinc-900/50' :
-              isCurrent ? 'bg-zinc-900 border border-zinc-700' :
+              isComplete ? 'bg-zinc-50/50' :
+              isCurrent ? 'bg-zinc-50 border border-zinc-300' :
               'bg-transparent'
             }`}
           >
@@ -66,7 +66,7 @@ export function GenerationSteps({ messages, isDone, error }: Props) {
               ) : isCurrent ? (
                 <div className="w-5 h-5 rounded-full border-2 border-zinc-400 border-t-transparent animate-spin" />
               ) : (
-                <div className="w-5 h-5 rounded-full border border-zinc-700" />
+                <div className="w-5 h-5 rounded-full border border-zinc-300" />
               )}
             </div>
 
@@ -74,7 +74,7 @@ export function GenerationSteps({ messages, isDone, error }: Props) {
             <div className="flex-1 min-w-0">
               <div className={`text-sm font-medium ${
                 isComplete ? 'text-green-400' :
-                isCurrent ? 'text-zinc-100' :
+                isCurrent ? 'text-zinc-900' :
                 'text-zinc-500'
               }`}>
                 {info.label}
@@ -82,14 +82,14 @@ export function GenerationSteps({ messages, isDone, error }: Props) {
               <div className={`text-xs mt-0.5 ${
                 isComplete ? 'text-zinc-500' :
                 isCurrent ? 'text-zinc-400' :
-                'text-zinc-600'
+                'text-zinc-400'
               }`}>
                 {isComplete ? '已完成' : isCurrent ? info.description : '等待中'}
               </div>
             </div>
 
             {/* Step number */}
-            <div className="text-xs text-zinc-600">{i + 1}/4</div>
+            <div className="text-xs text-zinc-400">{i + 1}/4</div>
           </div>
         )
       })}

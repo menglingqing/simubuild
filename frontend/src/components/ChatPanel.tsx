@@ -58,8 +58,8 @@ export function ChatPanel({ projectId, onPreviewUrlChange }: Props) {
           </p>
         )}
         {messages.map((msg, i) => (
-          <div key={i} className={`text-sm ${msg.role === 'user' ? 'text-zinc-200' : 'text-zinc-400'}`}>
-            <span className="text-xs text-zinc-600 mr-2">
+          <div key={i} className={`text-sm ${msg.role === 'user' ? 'text-zinc-800' : 'text-zinc-400'}`}>
+            <span className="text-xs text-zinc-400 mr-2">
               {msg.role === 'user' ? '你' : 'AI'}
             </span>
             {msg.content}
@@ -67,21 +67,21 @@ export function ChatPanel({ projectId, onPreviewUrlChange }: Props) {
         ))}
         {modifying && (
           <div className="flex items-center gap-2 text-sm text-zinc-500">
-            <div className="w-3 h-3 border border-zinc-600 border-t-zinc-300 rounded-full animate-spin" />
+            <div className="w-3 h-3 border border-zinc-300 border-t-zinc-600 rounded-full animate-spin" />
             修改中...
           </div>
         )}
         <div ref={chatEndRef} />
       </div>
 
-      <form onSubmit={handleSubmit} className="border-t border-zinc-800 p-4">
+      <form onSubmit={handleSubmit} className="border-t border-zinc-200 p-4">
         <input
           value={input}
           onChange={e => setInput(e.target.value)}
           placeholder="输入修改意见，例如：把商品列表改成5列卡片..."
           disabled={modifying}
-          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm
-                     text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-zinc-500
+          className="w-full bg-zinc-50 border border-zinc-300 rounded-lg px-3 py-2 text-sm
+                     text-zinc-800 placeholder-zinc-500 focus:outline-none focus:border-zinc-500
                      disabled:opacity-50"
         />
       </form>

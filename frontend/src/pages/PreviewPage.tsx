@@ -24,12 +24,12 @@ export function PreviewPage() {
       <AppHeader />
       <div className="flex-1 flex overflow-hidden">
         {/* Chat panel — left sidebar */}
-        <div className="w-80 shrink-0 border-r border-zinc-800 bg-zinc-950">
+        <div className="w-80 shrink-0 border-r border-zinc-200 bg-white">
           <ChatPanel projectId={id} onPreviewUrlChange={setPreviewUrl} />
         </div>
 
         {/* Preview area */}
-        <div className="flex-1 bg-zinc-900">
+        <div className="flex-1 bg-zinc-50">
           <PreviewFrame url={previewUrl} />
         </div>
       </div>

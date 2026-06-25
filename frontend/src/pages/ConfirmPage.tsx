@@ -39,13 +39,13 @@ export function ConfirmPage() {
         <div className="flex justify-center gap-4">
           <button
             onClick={() => navigate('/')}
-            className="px-6 py-2.5 border border-zinc-700 rounded-lg text-zinc-300 hover:bg-zinc-800 transition-colors"
+            className="px-6 py-2.5 border border-zinc-300 rounded-lg text-zinc-700 hover:bg-zinc-100 transition-colors"
           >
             修改需求
           </button>
           <button
             onClick={() => navigate(`/projects/${id}/generating`)}
-            className="px-6 py-2.5 bg-zinc-100 text-zinc-900 rounded-lg font-medium hover:bg-zinc-200 transition-colors"
+            className="px-6 py-2.5 bg-zinc-900 text-white rounded-lg font-medium hover:bg-zinc-800 transition-colors"
           >
             确认生成
           </button>

@@ -28,13 +28,13 @@ export function ProjectCard({ project, onDelete }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between p-4 bg-zinc-900 border border-zinc-800 rounded-xl">
+      <div className="flex items-center justify-between p-4 bg-zinc-50 border border-zinc-200 rounded-xl">
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-zinc-200 truncate">{project.name}</div>
+          <div className="text-sm font-medium text-zinc-800 truncate">{project.name}</div>
           <div className="flex items-center gap-2 mt-1">
             <span className={`text-xs ${statusColor}`}>{project.status}</span>
             {project.updated_at && (
-              <span className="text-xs text-zinc-600">
+              <span className="text-xs text-zinc-400">
                 {new Date(project.updated_at).toLocaleString('zh-CN')}
               </span>
             )}
@@ -44,7 +44,7 @@ export function ProjectCard({ project, onDelete }: Props) {
           {project.preview_url && (
             <Link
               to={`/projects/${project.id}/preview`}
-              className="text-xs px-3 py-1.5 bg-zinc-800 rounded-lg hover:bg-zinc-700 transition-colors"
+              className="text-xs px-3 py-1.5 bg-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
             >
               预览
             </Link>
@@ -67,8 +67,8 @@ export function ProjectCard({ project, onDelete }: Props) {
             onClick={() => !deleting && setShowDialog(false)}
           />
           {/* Dialog */}
-          <div className="relative bg-zinc-900 border border-zinc-700 rounded-xl p-6 w-80 shadow-2xl">
-            <h3 className="text-sm font-medium text-zinc-200 mb-2">确认删除</h3>
+          <div className="relative bg-zinc-50 border border-zinc-300 rounded-xl p-6 w-80 shadow-2xl">
+            <h3 className="text-sm font-medium text-zinc-800 mb-2">确认删除</h3>
             <p className="text-sm text-zinc-400 mb-6">
               将永久删除项目「{project.name}」，包括所有生成的文件和预览容器。此操作不可撤销。
             </p>
@@ -76,7 +76,7 @@ export function ProjectCard({ project, onDelete }: Props) {
               <button
                 onClick={() => setShowDialog(false)}
                 disabled={deleting}
-                className="px-4 py-2 text-xs text-zinc-400 hover:text-zinc-200 transition-colors"
+                className="px-4 py-2 text-xs text-zinc-400 hover:text-zinc-800 transition-colors"
               >
                 取消
               </button>

@@ -9,7 +9,7 @@ interface Spec {
 
 export function RequirementSummary({ spec }: { spec: Spec }) {
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 space-y-4 max-w-xl mx-auto">
+    <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-6 space-y-4 max-w-xl mx-auto">
       <h2 className="text-lg font-semibold">我理解你的需求如下：</h2>
       <div className="space-y-2 text-sm">
         {spec.product_type && (
@@ -39,7 +39,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-3">
       <span className="text-zinc-500 w-20 shrink-0">{label}</span>
-      <span className="text-zinc-200">{value}</span>
+      <span className="text-zinc-800">{value}</span>
     </div>
   )
 }

@@ -14,8 +14,8 @@ export function PreviewFrame({ url }: { url: string | null }) {
   return (
     <div className="relative h-full">
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-950 z-10">
-          <div className="w-8 h-8 border-2 border-zinc-600 border-t-zinc-300 rounded-full animate-spin" />
+        <div className="absolute inset-0 flex items-center justify-center bg-white z-10">
+          <div className="w-8 h-8 border-2 border-zinc-300 border-t-zinc-600 rounded-full animate-spin" />
         </div>
       )}
       <iframe

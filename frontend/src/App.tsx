@@ -7,7 +7,7 @@ import { PreviewPage } from './pages/PreviewPage'
 function App() {
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <div className="min-h-screen bg-white text-zinc-900">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/projects/:id/confirm" element={<ConfirmPage />} />
