@@ -114,8 +114,11 @@ export function WorkspacePage() {
     })
   }, [id])
 
-  // Start first step on mount
+  // Start first step on mount (only once, even in StrictMode)
+  const startedRef = useRef(false)
   useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
     runStep(0)
     return () => esRef.current?.close()
   }, [runStep])
