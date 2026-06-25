@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
-from app.db.database import get_db
+from app.db.database import get_db, async_session
 from app.core.state import make_initial_state
 from app.services import project_service
 from app.agents.graph import get_graph
@@ -28,49 +28,52 @@ async def stream_generation(project_id: str, db: AsyncSession = Depends(get_db))
     project_dir = str(sandbox_manager._projects_root / project_id)
 
     async def event_generator():
+        # Create a fresh DB session — the one from Depends expires when
+        # EventSourceResponse is returned, before the generator starts.
         graph = get_graph()
         state = make_initial_state(project_id, project.prompt, project_dir)
         config = {"configurable": {"thread_id": project_id}}
 
-        try:
-            async for event in graph.astream(state, config, stream_mode="values"):
-                current_node = event.get("current_node", "")
-                status = event.get("status", "")
-                log_messages = event.get("log_messages", [])
+        async with async_session() as sse_db:
+            try:
+                async for event in graph.astream(state, config, stream_mode="values"):
+                    current_node = event.get("current_node", "")
+                    status = event.get("status", "")
+                    log_messages = event.get("log_messages", [])
 
-                yield {
-                    "event": "status",
-                    "data": json.dumps({
-                        "node": current_node,
-                        "status": status,
-                        "logs": log_messages[-3:],
-                        "preview_url": event.get("preview_url"),
-                        "error": event.get("error"),
-                    }, ensure_ascii=False),
-                }
-
-                await project_service.update_project_status(
-                    project_id=project_id,
-                    status=status,
-                    preview_url=event.get("preview_url"),
-                    requirement_spec=json.dumps(event.get("requirement_spec"), ensure_ascii=False) if event.get("requirement_spec") else None,
-                    page_blueprint=json.dumps(event.get("page_blueprint"), ensure_ascii=False) if event.get("page_blueprint") else None,
-                    db=db,
-                )
-
-                if status == "done":
                     yield {
-                        "event": "done",
-                        "data": json.dumps({"preview_url": event.get("preview_url"), "project_id": project_id}),
+                        "event": "status",
+                        "data": json.dumps({
+                            "node": current_node,
+                            "status": status,
+                            "logs": log_messages[-3:],
+                            "preview_url": event.get("preview_url"),
+                            "error": event.get("error"),
+                        }, ensure_ascii=False),
                     }
-                elif status == "error":
-                    yield {
-                        "event": "error",
-                        "data": json.dumps({"message": event.get("error", "Unknown error")}),
-                    }
-                    break
-        except Exception as e:
-            yield {"event": "error", "data": json.dumps({"message": str(e)})}
+
+                    await project_service.update_project_status(
+                        project_id=project_id,
+                        status=status,
+                        preview_url=event.get("preview_url"),
+                        requirement_spec=json.dumps(event.get("requirement_spec"), ensure_ascii=False) if event.get("requirement_spec") else None,
+                        page_blueprint=json.dumps(event.get("page_blueprint"), ensure_ascii=False) if event.get("page_blueprint") else None,
+                        db=sse_db,
+                    )
+
+                    if status == "done":
+                        yield {
+                            "event": "done",
+                            "data": json.dumps({"preview_url": event.get("preview_url"), "project_id": project_id}),
+                        }
+                    elif status == "error":
+                        yield {
+                            "event": "error",
+                            "data": json.dumps({"message": event.get("error", "Unknown error")}),
+                        }
+                        break
+            except Exception as e:
+                yield {"event": "error", "data": json.dumps({"message": str(e)})}
 
     return EventSourceResponse(event_generator())
 

@@ -20,9 +20,16 @@ export function useSSE(streamUrl: string | null) {
   const [error, setError] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const eventSourceRef = useRef<EventSource | null>(null)
+  const isDoneRef = useRef(false)  // Always fresh, avoids stale closure
 
   useEffect(() => {
     if (!streamUrl) return
+
+    // Reset state for new stream
+    isDoneRef.current = false
+    setIsDone(false)
+    setError(null)
+    setMessages([])
 
     const es = new EventSource(streamUrl)
     eventSourceRef.current = es
@@ -38,6 +45,7 @@ export function useSSE(streamUrl: string | null) {
     es.addEventListener('done', (e: MessageEvent) => {
       const data = JSON.parse(e.data)
       setPreviewUrl(data.preview_url)
+      isDoneRef.current = true
       setIsDone(true)
       es.close()
     })
@@ -49,13 +57,15 @@ export function useSSE(streamUrl: string | null) {
       } catch {
         setError('Connection error')
       }
+      isDoneRef.current = true
       setIsDone(true)
       es.close()
     })
 
     es.onerror = () => {
       setIsConnected(false)
-      if (!isDone) {
+      // Use ref to check actual done state, not stale closure
+      if (!isDoneRef.current) {
         setError('SSE connection lost')
       }
     }
