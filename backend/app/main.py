@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.projects import router as projects_router
+from app.api.stream import router as stream_router
 from app.db.database import init_db
 
 app = FastAPI(title="SimuBuild", version="0.1.0")
@@ -15,6 +16,7 @@ app.add_middleware(
 )
 
 app.include_router(projects_router)
+app.include_router(stream_router)
 
 
 @app.on_event("startup")
