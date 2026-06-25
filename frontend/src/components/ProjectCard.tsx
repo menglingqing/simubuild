@@ -43,7 +43,7 @@ export function ProjectCard({ project, onDelete }: Props) {
         <div className="flex items-center gap-2 ml-4">
           {project.preview_url && (
             <Link
-              to={`/projects/${project.id}/preview`}
+              to={`/projects/${project.id}/workspace`}
               className="text-xs px-3 py-1.5 bg-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
             >
               预览

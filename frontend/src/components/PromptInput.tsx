@@ -13,7 +13,7 @@ export function PromptInput() {
     setLoading(true)
     try {
       const { project_id } = await createProject(prompt.trim())
-      navigate(`/projects/${project_id}/generating`)
+      navigate(`/projects/${project_id}/workspace`)
     } catch (err) {
       alert('创建失败，请重试')
     } finally {

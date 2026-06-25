@@ -1,8 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { HomePage } from './pages/HomePage'
-import { ConfirmPage } from './pages/ConfirmPage'
-import { GeneratingPage } from './pages/GeneratingPage'
-import { PreviewPage } from './pages/PreviewPage'
+import { WorkspacePage } from './pages/WorkspacePage'
 
 function App() {
   return (
@@ -10,9 +8,7 @@ function App() {
       <div className="min-h-screen bg-white text-zinc-900">
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/projects/:id/confirm" element={<ConfirmPage />} />
-          <Route path="/projects/:id/generating" element={<GeneratingPage />} />
-          <Route path="/projects/:id/preview" element={<PreviewPage />} />
+          <Route path="/projects/:id/workspace" element={<WorkspacePage />} />
         </Routes>
       </div>
     </BrowserRouter>
