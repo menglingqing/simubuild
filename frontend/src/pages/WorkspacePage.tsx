@@ -77,9 +77,11 @@ export function WorkspacePage() {
     const es = new EventSource(url)
     esRef.current = es
 
+    let resolved = false
+
     es.addEventListener('done', (e: MessageEvent) => {
+      resolved = true
       const data = JSON.parse(e.data)
-      // Update the step doc to done
       setMessages(prev => prev.map(m =>
         isStepDoc(m) && m.step === step && m.status === 'running'
           ? { ...m, status: 'done', output: data.output }
@@ -93,6 +95,7 @@ export function WorkspacePage() {
     })
 
     es.addEventListener('error', (e: MessageEvent) => {
+      resolved = true
       try {
         const data = JSON.parse(e.data)
         setMessages(prev => prev.map(m =>
@@ -103,23 +106,36 @@ export function WorkspacePage() {
       } catch {
         setMessages(prev => prev.map(m =>
           isStepDoc(m) && m.step === step && m.status === 'running'
-            ? { ...m, status: 'error', error: '连接失败' }
+            ? { ...m, status: 'error', error: '服务器错误' }
             : m
         ))
       }
       setBusy(false)
       es.close()
     })
+
+    // Connection-level error (network, CORS, bad HTTP status)
+    es.onerror = () => {
+      if (!resolved) {
+        setMessages(prev => prev.map(m =>
+          isStepDoc(m) && m.step === step && m.status === 'running'
+            ? { ...m, status: 'error', error: `连接失败（${STEP_LABEL[step]}）` }
+            : m
+        ))
+        setBusy(false)
+      }
+      es.close()
+    }
   }, [id])
 
-  // Start first step on mount (only once, even in StrictMode)
+  // Start first step once id is available
   const startedRef = useRef(false)
   useEffect(() => {
-    if (startedRef.current) return
+    if (!id || startedRef.current) return
     startedRef.current = true
     runStep(0)
-    return () => esRef.current?.close()
-  }, [runStep])
+    return () => { esRef.current?.close() }
+  }, [id, runStep])
 
   // ── Confirm / Back actions ────────────────────
 

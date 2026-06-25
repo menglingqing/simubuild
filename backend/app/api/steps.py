@@ -85,8 +85,15 @@ def _step_sse(step: str, run_fn, state: BuilderState) -> EventSourceResponse:
             "data": json.dumps({"step": step, "message": f"正在执行: {step}"}, ensure_ascii=False),
         }
 
-        # Run the agent
-        result = await run_fn(state)
+        # Run the agent (catch any unhandled exceptions)
+        try:
+            result = await run_fn(state)
+        except Exception as e:
+            yield {
+                "event": "error",
+                "data": json.dumps({"message": f"执行失败: {str(e)}"}, ensure_ascii=False),
+            }
+            return
 
         if result.get("error"):
             yield {
