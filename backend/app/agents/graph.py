@@ -35,8 +35,15 @@ async def run_sandbox_node(state: BuilderState) -> BuilderState:
             f"Sandbox: 写入 {len(files)} 个文件到 {project_dir}"
         ]
 
-        # For initial build, use build_and_run; for subsequent, use hot_update
+        # For initial build, write files to disk first, then build and run
         if state.get("preview_url") is None:
+            # Write all generated files to the project src/ directory first
+            src_dir = Path(project_dir) / "src"
+            src_dir.mkdir(parents=True, exist_ok=True)
+            for fname, content in files.items():
+                file_path = src_dir / fname
+                file_path.parent.mkdir(parents=True, exist_ok=True)
+                file_path.write_text(content, encoding="utf-8")
             preview_url = sandbox_manager.build_and_run(state["project_id"], project_dir)
         else:
             # Hot update: just write modified files, Vite HMR handles the rest

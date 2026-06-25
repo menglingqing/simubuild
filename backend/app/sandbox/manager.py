@@ -71,6 +71,7 @@ class SandboxManager:
             container = self.client.containers.run(
                 image=image_tag,
                 ports={"5173/tcp": port},
+                volumes={str(project_path / "src"): {"bind": "/app/src", "mode": "rw"}},
                 detach=True,
                 remove=True,
                 name=container_name,
