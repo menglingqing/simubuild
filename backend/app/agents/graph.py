@@ -35,9 +35,11 @@ async def run_sandbox_node(state: BuilderState) -> BuilderState:
             f"Sandbox: 写入 {len(files)} 个文件到 {project_dir}"
         ]
 
-        # For initial build, write files to disk first, then build and run
+        # For initial build, copy templates first, then write generated files on top
         if state.get("preview_url") is None:
-            # Write all generated files to the project src/ directory first
+            # Templates provide base structure (Dockerfile, package.json, src/main.tsx)
+            sandbox_manager._copy_templates(project_dir)
+            # Generated files overwrite/extend template files (App.tsx, components, etc.)
             src_dir = Path(project_dir) / "src"
             src_dir.mkdir(parents=True, exist_ok=True)
             for fname, content in files.items():

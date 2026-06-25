@@ -35,21 +35,26 @@ class SandboxManager:
         raise SandboxError("No available ports in range 3000-3999", "PORT_EXHAUSTED")
 
     def _copy_templates(self, project_dir: str) -> None:
-        src_dir = Path(project_dir) / "src"
-        src_dir.mkdir(parents=True, exist_ok=True)
-        for f in TEMPLATE_DIR.iterdir():
-            dest = Path(project_dir) / f.name
-            if f.is_file() and not dest.exists():
-                shutil.copy2(f, dest)
-            elif f.is_dir():
-                shutil.copytree(f, dest, dirs_exist_ok=True)
-        # Ensure src subdir for generated code
-        (Path(project_dir) / "src").mkdir(parents=True, exist_ok=True)
+        """Copy template files to project dir. Never overwrites existing files."""
+        project_path = Path(project_dir)
+        project_path.mkdir(parents=True, exist_ok=True)
+        self._copy_dir_contents(TEMPLATE_DIR, project_path)
+
+    @staticmethod
+    def _copy_dir_contents(src: Path, dst: Path) -> None:
+        """Recursively copy src → dst, skipping files that already exist."""
+        dst.mkdir(parents=True, exist_ok=True)
+        for item in src.iterdir():
+            dest = dst / item.name
+            if item.is_file():
+                if not dest.exists():
+                    shutil.copy2(item, dest)
+            elif item.is_dir():
+                SandboxManager._copy_dir_contents(item, dest)
 
     def build_and_run(self, project_id: str, project_dir: str) -> str:
         self._ensure_client()
         project_path = Path(project_dir)
-        self._copy_templates(project_dir)
 
         port = self._allocate_port()
         image_tag = f"simubuild-{project_id}:latest"
