@@ -28,6 +28,13 @@ export function PromptInput() {
         <textarea
           value={prompt}
           onChange={e => setPrompt(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              const form = e.currentTarget.form
+              if (form) form.requestSubmit()
+            }
+          }}
           placeholder="例如：帮我做一个服装品牌的仿真顾客决策看板，左边商品池，右边顾客原声"
           rows={3}
           className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-zinc-100
