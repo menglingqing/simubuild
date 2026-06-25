@@ -1,0 +1,67 @@
+import json
+from app.core.state import BuilderState
+from app.agents.llm import invoke_structured
+
+SYSTEM_PROMPT = """你是一个资深的前端工程师。根据页面结构蓝图，生成完整的 React + TypeScript + Tailwind CSS 代码。
+
+生成的代码规范：
+1. 使用 React 18 函数式组件 + TypeScript
+2. 样式使用 Tailwind CSS 类名
+3. 使用 mock 数据，定义在组件的 mockData 对象中
+4. 组件必须可以独立渲染，不依赖外部 API
+5. 代码风格：专业、克制、数据看板风格
+
+输出格式 —— 返回一个 JSON，key 是文件路径，value 是完整代码：
+
+{
+  "App.tsx": "import React from 'react'...",
+  "components/ProductCard.tsx": "import React from 'react'...",
+  "data/mockData.ts": "export const products = [...]",
+  "index.css": "@tailwind base;..."
+}
+
+关键要求：
+- App.tsx 必须导入所有子组件并组装成完整页面
+- 每个 section 至少生成一个对应的组件文件
+- 组件之间通过 props 传递数据
+- mock 数据要丰富、真实（至少 5 条记录）
+- 布局使用 Tailwind grid/flex，与蓝图中的 layout 匹配
+- 深色背景优先（bg-zinc-950），专业数据看板风格
+- 只返回 JSON，不要额外解释
+- 不要包裹在 markdown 代码块中
+"""
+
+
+async def run_coder(state: BuilderState) -> BuilderState:
+    state["current_node"] = "generate"
+    state["status"] = "coding"
+    state["log_messages"] = state.get("log_messages", []) + ["Coder: 开始生成代码..."]
+
+    if state.get("error"):
+        return state
+
+    try:
+        blueprint = json.dumps(state["page_blueprint"], ensure_ascii=False)
+        user_req = state["user_input"]
+        prompt = f"""页面蓝图:
+{blueprint}
+
+用户原始需求:
+{user_req}
+
+请生成完整代码。"""
+        raw = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=prompt, temperature=0.4)
+
+        # Extract JSON from response
+        from app.agents.llm import parse_json_response
+        files = parse_json_response(raw)
+
+        state["generated_files"] = files
+        state["log_messages"] = state.get("log_messages", []) + [
+            f"Coder: 生成了 {len(files)} 个文件: {', '.join(list(files.keys())[:5])}..."
+        ]
+    except Exception as e:
+        state["error"] = f"代码生成失败: {e}"
+        state["status"] = "error"
+
+    return state
