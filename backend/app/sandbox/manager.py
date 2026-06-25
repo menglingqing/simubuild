@@ -86,8 +86,9 @@ class SandboxManager:
 
         preview_url = f"http://localhost:{port}"
 
-        # Health check — wait for Vite to be ready
-        for _ in range(30):
+        # Health check — wait for Vite to be ready (wall-clock timeout)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
             try:
                 resp = requests.get(preview_url, timeout=2)
                 if resp.status_code == 200:
