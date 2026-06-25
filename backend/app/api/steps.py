@@ -76,54 +76,30 @@ async def _save_state(state: BuilderState, db: AsyncSession) -> None:
     )
 
 
-def _step_sse(step: str, run_fn, state: BuilderState) -> EventSourceResponse:
-    """Run one agent step and stream progress + final document via SSE."""
-    async def generator():
-        # Emit working status
-        yield {
-            "event": "working",
-            "data": json.dumps({"step": step, "message": f"正在执行: {step}"}, ensure_ascii=False),
-        }
+async def _run_step(step: str, run_fn, state: BuilderState) -> dict:
+    """Run one agent step, save to DB, return output document."""
+    try:
+        result = await run_fn(state)
+    except Exception as e:
+        return {"error": f"执行失败: {str(e)}"}
 
-        # Run the agent (catch any unhandled exceptions)
-        try:
-            result = await run_fn(state)
-        except Exception as e:
-            yield {
-                "event": "error",
-                "data": json.dumps({"message": f"执行失败: {str(e)}"}, ensure_ascii=False),
-            }
-            return
+    if result.get("error"):
+        return {"error": result["error"]}
 
-        if result.get("error"):
-            yield {
-                "event": "error",
-                "data": json.dumps({"message": result["error"]}, ensure_ascii=False),
-            }
-            return
-
-        # Extract output document based on step
+    # Extract output document
+    if step == "understand":
+        doc = result.get("requirement_spec")
+    elif step == "architect":
+        doc = result.get("page_blueprint")
+    elif step == "generate":
+        files = result.get("generated_files", {})
+        doc = {"file_count": len(files), "files": sorted(files.keys())}
+    elif step == "sandbox":
+        doc = {"preview_url": result.get("preview_url")}
+    else:
         doc = None
-        if step == "understand":
-            doc = result.get("requirement_spec")
-        elif step == "architect":
-            doc = result.get("page_blueprint")
-        elif step == "generate":
-            files = result.get("generated_files", {})
-            doc = {
-                "file_count": len(files),
-                "files": sorted(files.keys()),
-                "preview": {k: v[:200] for k, v in list(files.items())[:3]},
-            }
-        elif step == "sandbox":
-            doc = {"preview_url": result.get("preview_url")}
 
-        yield {
-            "event": "done",
-            "data": json.dumps({"step": step, "output": doc}, ensure_ascii=False),
-        }
-
-    return EventSourceResponse(generator())
+    return {"step": step, "output": doc}
 
 
 # ── Step endpoints ──────────────────────────────────────────────
@@ -132,88 +108,80 @@ def _step_sse(step: str, run_fn, state: BuilderState) -> EventSourceResponse:
 async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
     """Run Analyst agent, return requirement spec for review."""
     from app.agents.analyst import run_analyst
-
     state = await _load_state(project_id, db)
 
-    async def run_and_save(s: BuilderState) -> BuilderState:
-        result = await run_analyst(s)
+    async def run_and_save(s):
+        r = await run_analyst(s)
         async with async_session() as sdb:
-            await _save_state(result, sdb)
-        return result
+            await _save_state(r, sdb)
+        return r
 
-    return _step_sse("understand", run_and_save, state)
+    return await _run_step("understand", run_and_save, state)
 
 
 @router.get("/{project_id}/steps/architect")
 async def step_architect(project_id: str, db: AsyncSession = Depends(get_db)):
     """Run Architect agent, return page blueprint for review."""
     from app.agents.architect import run_architect
-
     state = await _load_state(project_id, db)
     if not state.get("requirement_spec"):
         raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先完成需求分析"})
 
-    async def run_and_save(s: BuilderState) -> BuilderState:
-        result = await run_architect(s)
+    async def run_and_save(s):
+        r = await run_architect(s)
         async with async_session() as sdb:
-            await _save_state(result, sdb)
-        return result
+            await _save_state(r, sdb)
+        return r
 
-    return _step_sse("architect", run_and_save, state)
+    return await _run_step("architect", run_and_save, state)
 
 
 @router.get("/{project_id}/steps/generate")
 async def step_generate(project_id: str, db: AsyncSession = Depends(get_db)):
     """Run Coder agent, return list of generated files for review."""
     from app.agents.coder import run_coder
-
     state = await _load_state(project_id, db)
     if not state.get("page_blueprint"):
         raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先完成页面架构"})
 
-    async def run_and_save(s: BuilderState) -> BuilderState:
-        result = await run_coder(s)
-        # Write files to disk so we can show them
-        if result.get("generated_files"):
+    async def run_and_save(s):
+        r = await run_coder(s)
+        if r.get("generated_files"):
             src_dir = Path(s["project_dir"]) / "src"
             src_dir.mkdir(parents=True, exist_ok=True)
-            for fname, content in result["generated_files"].items():
+            for fname, content in r["generated_files"].items():
                 fp = src_dir / fname
                 fp.parent.mkdir(parents=True, exist_ok=True)
                 fp.write_text(content, encoding="utf-8")
         async with async_session() as sdb:
-            await _save_state(result, sdb)
-        return result
+            await _save_state(r, sdb)
+        return r
 
-    return _step_sse("generate", run_and_save, state)
+    return await _run_step("generate", run_and_save, state)
 
 
 @router.get("/{project_id}/steps/sandbox")
 async def step_sandbox(project_id: str, db: AsyncSession = Depends(get_db)):
-    """Run sandbox — copy templates, write files, build Docker, return preview URL."""
+    """Run sandbox, return preview URL."""
     from app.agents.graph import run_sandbox_node
-
     state = await _load_state(project_id, db)
     if not state.get("generated_files"):
         raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先生成代码"})
 
-    async def run_and_save(s: BuilderState) -> BuilderState:
-        # Copy templates first
+    async def run_and_save(s):
         sandbox_manager._copy_templates(s["project_dir"])
-        # Write generated files on top
         src_dir = Path(s["project_dir"]) / "src"
         src_dir.mkdir(parents=True, exist_ok=True)
         for fname, content in (s.get("generated_files") or {}).items():
             fp = src_dir / fname
             fp.parent.mkdir(parents=True, exist_ok=True)
             fp.write_text(content, encoding="utf-8")
-        # Run sandbox
-        result = await run_sandbox_node(s)
+        r = await run_sandbox_node(s)
         async with async_session() as sdb:
-            await _save_state(result, sdb)
-        return result
+            await _save_state(r, sdb)
+        return r
 
-    return _step_sse("sandbox", run_and_save, state)
+    return await _run_step("sandbox", run_and_save, state)
 
 
 # ── Back / Modify actions ───────────────────────────────────────

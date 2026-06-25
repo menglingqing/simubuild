@@ -49,7 +49,6 @@ export function WorkspacePage() {
   const [busy, setBusy] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
-  const esRef = useRef<EventSource | null>(null)
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -58,74 +57,52 @@ export function WorkspacePage() {
 
   // ── Run one step ──────────────────────────────
 
-  const runStep = useCallback((stepIdx: number) => {
+  const runStep = useCallback(async (stepIdx: number) => {
     if (!id) return
-    esRef.current?.close()
 
     const step = STEPS[stepIdx]
     setCurrentStepIdx(stepIdx)
     setBusy(true)
 
-    // Add system message + running step doc
     setMessages(prev => [
       ...prev,
       { type: 'system', text: `正在${STEP_LABEL[step]}...` } as ChatMsg,
       { type: 'step', step, label: STEP_LABEL[step], status: 'running', output: null } as StepDoc,
     ])
 
-    const url = getStepStreamUrl(id, step)
-    const es = new EventSource(url)
-    esRef.current = es
+    try {
+      const url = getStepStreamUrl(id, step)
+      const res = await fetch(url)
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: { message: '请求失败' } }))
+        throw new Error(err.detail?.message || `HTTP ${res.status}`)
+      }
+      const data = await res.json()
 
-    let resolved = false
-
-    es.addEventListener('done', (e: MessageEvent) => {
-      resolved = true
-      const data = JSON.parse(e.data)
+      if (data.error) {
+        setMessages(prev => prev.map(m =>
+          isStepDoc(m) && m.step === step && m.status === 'running'
+            ? { ...m, status: 'error', error: data.error }
+            : m
+        ))
+      } else {
+        setMessages(prev => prev.map(m =>
+          isStepDoc(m) && m.step === step && m.status === 'running'
+            ? { ...m, status: 'done', output: data.output }
+            : m
+        ))
+        if (step === 'sandbox' && data.output?.preview_url) {
+          setPreviewUrl(data.output.preview_url)
+        }
+      }
+    } catch (e: any) {
       setMessages(prev => prev.map(m =>
         isStepDoc(m) && m.step === step && m.status === 'running'
-          ? { ...m, status: 'done', output: data.output }
+          ? { ...m, status: 'error', error: e.message || '连接失败' }
           : m
       ))
-      setBusy(false)
-      if (step === 'sandbox' && data.output?.preview_url) {
-        setPreviewUrl(data.output.preview_url)
-      }
-      es.close()
-    })
-
-    es.addEventListener('error', (e: MessageEvent) => {
-      resolved = true
-      try {
-        const data = JSON.parse(e.data)
-        setMessages(prev => prev.map(m =>
-          isStepDoc(m) && m.step === step && m.status === 'running'
-            ? { ...m, status: 'error', error: data.message }
-            : m
-        ))
-      } catch {
-        setMessages(prev => prev.map(m =>
-          isStepDoc(m) && m.step === step && m.status === 'running'
-            ? { ...m, status: 'error', error: '服务器错误' }
-            : m
-        ))
-      }
-      setBusy(false)
-      es.close()
-    })
-
-    // Connection-level error (network, CORS, bad HTTP status)
-    es.onerror = () => {
-      if (!resolved) {
-        setMessages(prev => prev.map(m =>
-          isStepDoc(m) && m.step === step && m.status === 'running'
-            ? { ...m, status: 'error', error: `连接失败（${STEP_LABEL[step]}）` }
-            : m
-        ))
-        setBusy(false)
-      }
-      es.close()
     }
+    setBusy(false)
   }, [id])
 
   // Start first step once id is available
@@ -134,7 +111,6 @@ export function WorkspacePage() {
     if (!id || startedRef.current) return
     startedRef.current = true
     runStep(0)
-    return () => { esRef.current?.close() }
   }, [id, runStep])
 
   // ── Confirm / Back actions ────────────────────
