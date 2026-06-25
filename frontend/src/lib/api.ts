@@ -56,3 +56,19 @@ export function getStreamUrl(projectId: string): string {
 export function getPreviewUrl(projectId: string): string {
   return `${BASE}/projects/${projectId}/preview`
 }
+
+// ── Step-by-step generation ──────────────────────────────
+
+export function getStepStreamUrl(projectId: string, step: string): string {
+  return `${BASE}/projects/${projectId}/steps/${step}`
+}
+
+export async function stepBack(projectId: string, feedback: string): Promise<{ back_to: string }> {
+  const res = await fetch(`${BASE}/projects/${projectId}/steps/back`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'back', feedback }),
+  })
+  if (!res.ok) throw new Error('Failed to go back')
+  return res.json()
+}
