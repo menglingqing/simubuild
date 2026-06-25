@@ -1,13 +1,21 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { HomePage } from './pages/HomePage'
+import { ConfirmPage } from './pages/ConfirmPage'
+import { GeneratingPage } from './pages/GeneratingPage'
+import { PreviewPage } from './pages/PreviewPage'
+
 function App() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
-      <header className="border-b border-zinc-800 px-6 py-4">
-        <h1 className="text-xl font-bold tracking-tight">SimuBuild</h1>
-      </header>
-      <main className="max-w-4xl mx-auto p-8">
-        <p className="text-zinc-400">AI page generator — ready.</p>
-      </main>
-    </div>
+    <BrowserRouter>
+      <div className="min-h-screen bg-zinc-950 text-zinc-100">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/projects/:id/confirm" element={<ConfirmPage />} />
+          <Route path="/projects/:id/generating" element={<GeneratingPage />} />
+          <Route path="/projects/:id/preview" element={<PreviewPage />} />
+        </Routes>
+      </div>
+    </BrowserRouter>
   )
 }
 
