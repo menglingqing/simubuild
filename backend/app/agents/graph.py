@@ -65,24 +65,18 @@ async def error_handler_node(state: BuilderState) -> BuilderState:
     return state
 
 
-def decide_after_error(state: BuilderState) -> Literal["retry", "__end__"]:
-    """Decide whether to retry or end after an error."""
-    error_msg = state.get("error", "")
-    # Retry on timeout errors
-    if "timeout" in error_msg.lower():
-        state["log_messages"] = state.get("log_messages", []) + ["正在重试..."]
-        return "retry"
-    return "__end__"
-
-
-def decide_after_feedback(state: BuilderState) -> Literal["modify", "__end__"]:
-    """Route based on whether user wants modifications."""
-    if state.get("modification_request"):
-        return "modify"
-    return "__end__"
-
-
 def build_builder_graph():
+    """
+    Build the builder state graph.
+
+    Topology:
+        understand → architect (normal) or error_handler (on error)
+        architect → generate (normal) or error_handler (on error)
+        generate → sandbox (normal) or error_handler (on error)
+        sandbox → END (normal, no mod) or modify (has mod request) or error_handler (on error)
+        modify → sandbox (normal) or error_handler (on error)
+        error_handler → END
+    """
     graph = StateGraph(BuilderState)
 
     # Add nodes
@@ -93,35 +87,81 @@ def build_builder_graph():
     graph.add_node("modify", run_editor)
     graph.add_node("error_handler", error_handler_node)
 
-    # Happy path
     graph.set_entry_point("understand")
-    graph.add_edge("understand", "architect")
-    graph.add_edge("architect", "generate")
-    graph.add_edge("generate", "sandbox")
-    # sandbox routes to modify (if feedback) or END
+
+    # Each routing function ALWAYS returns a value present in its path_map.
+    # This avoids two LangGraph 0.2.45 bugs:
+    #   (1) returning None (not in path_map) → KeyError at runtime
+    #   (2) mixing add_edge + add_conditional_edges on the same node → InvalidUpdateError
+
+    # understand → architect (normal) or error_handler (on error)
+    def _route_understand(state: BuilderState) -> str:
+        if state.get("error"):
+            return "error_handler"
+        return "architect"
+
+    graph.add_conditional_edges(
+        "understand",
+        _route_understand,
+        {"architect": "architect", "error_handler": "error_handler"},
+    )
+
+    # architect → generate (normal) or error_handler (on error)
+    def _route_architect(state: BuilderState) -> str:
+        if state.get("error"):
+            return "error_handler"
+        return "generate"
+
+    graph.add_conditional_edges(
+        "architect",
+        _route_architect,
+        {"generate": "generate", "error_handler": "error_handler"},
+    )
+
+    # generate → sandbox (normal) or error_handler (on error)
+    def _route_generate(state: BuilderState) -> str:
+        if state.get("error"):
+            return "error_handler"
+        return "sandbox"
+
+    graph.add_conditional_edges(
+        "generate",
+        _route_generate,
+        {"sandbox": "sandbox", "error_handler": "error_handler"},
+    )
+
+    # sandbox → END (normal, no mod) or modify (has mod request) or error_handler (on error)
+    def _route_sandbox(state: BuilderState) -> str:
+        if state.get("error"):
+            return "error_handler"
+        if state.get("modification_request"):
+            return "modify"
+        return END
+
     graph.add_conditional_edges(
         "sandbox",
-        decide_after_feedback,
-        {"modify": "modify", "__end__": END}
+        _route_sandbox,
+        {END: END, "modify": "modify", "error_handler": "error_handler"},
     )
-    graph.add_edge("modify", "sandbox")
 
-    # Error handling conditional edges -- check after each agent node
-    def _make_error_router():
-        def _route(state: BuilderState) -> Literal["error_handler", None]:
-            if state.get("error"):
-                return "error_handler"
-            return None
-        return _route
+    # modify → sandbox (normal) or error_handler (on error)
+    def _route_modify(state: BuilderState) -> str:
+        if state.get("error"):
+            return "error_handler"
+        return "sandbox"
 
-    for node in ["understand", "architect", "generate", "sandbox", "modify"]:
-        graph.add_conditional_edges(
-            node,
-            _make_error_router(),
-            {"error_handler": "error_handler"},
-        )
+    graph.add_conditional_edges(
+        "modify",
+        _route_modify,
+        {"sandbox": "sandbox", "error_handler": "error_handler"},
+    )
 
-    graph.add_edge("error_handler", END)
+    # error_handler → END
+    graph.add_conditional_edges(
+        "error_handler",
+        lambda _: END,
+        {END: END},
+    )
 
     memory = MemorySaver()
     return graph.compile(checkpointer=memory)
