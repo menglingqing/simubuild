@@ -1,46 +1,201 @@
-import { useState, useCallback } from 'react'
-import { Link } from 'react-router-dom'
-import { AppHeader } from '../components/AppHeader'
-import { PromptInput } from '../components/PromptInput'
-import { ExampleCards } from '../components/ExampleCards'
-import { ProjectList } from '../components/ProjectList'
+import { useState } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { createProject, listProjects, deleteProject, type Project } from '../lib/api'
+import { useEffect } from 'react'
+
+const QUICK_STARTS = [
+  { icon: '♨', bg: '#fff0e6', color: '#ff7a1a', title: '爆款决策看板',
+    prompt: '帮我做一个服装品牌爆款基因分析看板。左侧商品池，中间基因链路，右侧仿真顾客原声，风格参考金融交易看板' },
+  { icon: '▥', bg: '#f2e9ff', color: '#9b4dff', title: '库存分析报表',
+    prompt: '帮我做一个库存周转分析报表。顶部核心指标卡片，中间品类明细表格，底部库存预警列表' },
+  { icon: '♙', bg: '#e8fff2', color: '#14c878', title: '顾客洞察面板',
+    prompt: '帮我做一个仿真顾客洞察面板。顶部筛选条件，左侧顾客标签分布，中间顾客原声流，右侧洞察建议' },
+]
+
+const STREAM_ITEMS = [
+  { time: '19:02', text: '北区A3店：短外套试穿 +3，爆款机信号增强' },
+  { time: '19:05', text: '南区B2店：高意向未成交 +2，承接风险信号上升' },
+  { time: '19:09', text: '会员触达：晚间邀约打开率 41%，复购窗口信号增强' },
+  { time: '19:12', text: '北区A1店：半裙连带成交 +1，套装信号增强' },
+  { time: '19:12', text: '北区A1店：织褶M柱实冷%，基款信号增强' },
+  { time: '19:23', text: '直播间：爆款连衣裙点击率 +12%，热度上升' },
+  { time: '19:20', text: '北区A2店：新客占比 28%，拉新良好' },
+  { time: '19:27', text: '南区B3店：退货率异常波动，建议效率关注' },
+  { time: '19:31', text: '北区A6店：会员复购率 +6%，客粘性提升' },
+]
 
 export function HomePage() {
-  const [exampleKey, setExampleKey] = useState(0)
-  const [defaultPrompt, setDefaultPrompt] = useState('')
+  const navigate = useNavigate()
+  const [prompt, setPrompt] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [projects, setProjects] = useState<Project[]>([])
+  const [projectsLoading, setProjectsLoading] = useState(true)
 
-  const handleExampleSelect = useCallback((prompt: string) => {
-    setDefaultPrompt(prompt)
-    setExampleKey(k => k + 1)
+  useEffect(() => {
+    listProjects().then(setProjects).catch(() => {}).finally(() => setProjectsLoading(false))
   }, [])
 
+  async function handleGenerate() {
+    if (!prompt.trim() || prompt.trim().length < 5) return
+    setLoading(true)
+    try {
+      const { project_id } = await createProject(prompt.trim())
+      navigate(`/projects/${project_id}/workspace`)
+    } catch { alert('创建失败，请重试') }
+    finally { setLoading(false) }
+  }
+
+  async function handleDelete(id: string) {
+    try {
+      await deleteProject(id)
+      setProjects(prev => prev.filter(p => p.id !== id))
+    } catch { alert('删除失败') }
+  }
+
+  function handleQuickStart(p: string) { setPrompt(p) }
+
   return (
-    <div className="min-h-screen bg-zinc-50">
-      <AppHeader />
+    <div className="grid grid-cols-[minmax(680px,1fr)_352px] gap-8 p-8 pr-6">
+      {/* ── Left Column ── */}
+      <div className="min-w-0">
+        {/* Hero */}
+        <section className="relative overflow-hidden min-h-[382px] pt-14 px-4">
+          {/* SVG Art */}
+          <svg className="absolute top-0 right-6 -z-0 w-[430px] h-[260px] opacity-90" viewBox="0 0 520 300" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="hg1" x1="40" x2="420" y1="60" y2="240">
+                <stop stopColor="#e8f0ff" /><stop offset="1" stopColor="#c9d8ff" />
+              </linearGradient>
+              <linearGradient id="hg2" x1="250" x2="410" y1="40" y2="190">
+                <stop stopColor="#a5bcff" /><stop offset="1" stopColor="#f0e9ff" />
+              </linearGradient>
+              <filter id="hblur" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="6" />
+              </filter>
+            </defs>
+            <path d="M280 40l150 76v172l-150-76V40z" fill="url(#hg2)" opacity=".72" />
+            <path d="M318 88l72 38v92l-72-38V88z" fill="#fff" opacity=".52" />
+            <path d="M80 120l112 56v112L80 232V120z" fill="url(#hg1)" opacity=".72" />
+            <path d="M132 102l116 58v122l-116-58V102z" fill="#dfe8ff" opacity=".74" />
+            <circle cx="230" cy="118" r="10" fill="#8757ff" filter="url(#hblur)" />
+            <circle cx="368" cy="82" r="8" fill="#7dabff" />
+            <circle cx="138" cy="64" r="8" fill="#b899ff" />
+            <path d="M366 94c24 5 30 12 35 36 5-24 12-31 36-36-24-5-31-12-36-36-5 24-11 31-35 36z" fill="#9a49ff" />
+          </svg>
 
-      {/* Hero area */}
-      <section className="bg-white border-b border-zinc-200">
-        <div className="max-w-4xl mx-auto px-6 py-14">
-          <PromptInput key={exampleKey} initialValue={defaultPrompt} />
-          <div className="mt-6">
-            <ExampleCards onSelect={handleExampleSelect} />
+          <h1 className="text-[30px] font-bold tracking-[-0.04em] text-slate-800">欢迎回来，Admin 👋</h1>
+          <p className="mt-3.5 text-[17px] text-[#405074]">用一句话生成你的 AI 决策页面</p>
+
+          {/* Prompt Card */}
+          <div className="relative max-w-[860px] mt-9 p-[18px_22px_22px] border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
+            <h2 className="mb-3.5 text-base font-semibold text-slate-700">一句话生成 AI 页面</h2>
+            <textarea
+              value={prompt}
+              onChange={e => setPrompt(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleGenerate() } }}
+              placeholder="例如：帮我做一个服装品牌的仿真顾客决策看板，左边商品池，右边顾客原声"
+              rows={4}
+              className="w-full resize-none p-[18px] border border-[#dce5f4] rounded-lg outline-none bg-white/70 text-[#354263] text-[15px] font-inherit placeholder:text-slate-300 focus:border-blue-300 transition-colors"
+            />
+            <div className="flex items-center gap-3 mt-3.5">
+              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">▣ 示例模板</button>
+              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">☁ 上传需求</button>
+              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">▤ 知识库</button>
+              <button
+                onClick={handleGenerate}
+                disabled={loading || prompt.trim().length < 5}
+                className="ml-auto inline-flex items-center gap-2 h-[42px] px-[18px] rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_12px_24px_rgba(17,92,255,0.25)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+              >
+                {loading ? '创建中...' : '🛠 生成页面'}
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Projects area */}
-      <section className="max-w-4xl mx-auto px-6 py-10">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold text-zinc-700">最近项目</h2>
-          <Link
-            to="/marketplace"
-            className="text-xs text-zinc-400 hover:text-zinc-600 transition-colors"
-          >
-            广场 →
-          </Link>
+        {/* Quick Start */}
+        <section className="mt-9">
+          <h2 className="mb-3.5 text-base font-semibold text-slate-700">快速开始</h2>
+          <div className="grid grid-cols-3 gap-3.5">
+            {QUICK_STARTS.map(qs => (
+              <button
+                key={qs.title}
+                onClick={() => handleQuickStart(qs.prompt)}
+                className="grid grid-cols-[56px_1fr_18px] gap-3.5 items-center min-h-[136px] p-[22px_18px] border border-[#e3eaf7] rounded-[10px] bg-white/80 text-left hover:shadow-md transition-shadow"
+              >
+                <div className="grid place-items-center w-14 h-14 rounded-full text-[26px]" style={{ background: qs.bg, color: qs.color }}>{qs.icon}</div>
+                <div><h3 className="mb-1.5 text-[17px] font-semibold text-slate-800">{qs.title}</h3><p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{qs.prompt.slice(0, 50)}...</p></div>
+                <strong className="text-slate-300 text-lg">›</strong>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Recent Projects */}
+        <section className="mt-9">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-base font-semibold text-slate-700">最近项目</h2>
+            <Link to="/marketplace" className="text-sm font-bold text-[#075bff]">查看全部 →</Link>
+          </div>
+          {projectsLoading ? (
+            <div className="text-center py-12">
+              <div className="w-5 h-5 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin mx-auto" />
+            </div>
+          ) : projects.length === 0 ? (
+            <div className="text-center py-16">
+              <div className="text-3xl mb-3">🚀</div>
+              <p className="text-sm text-slate-500">还没有项目</p>
+              <p className="text-xs text-slate-400 mt-1">在上方输入需求，创建你的第一个 AI 应用</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3.5">
+              {projects.map(p => (
+                <div key={p.id} className="grid grid-cols-[1fr_auto_auto] gap-3.5 items-center min-h-[92px] p-[18px_22px] border border-[#e3eaf7] rounded-lg bg-white/80">
+                  <div>
+                    <h3 className="mb-2 text-[15px] font-semibold text-slate-700 truncate">{p.name}</h3>
+                    <p className="text-[13px] text-slate-400">
+                      <span className={`font-extrabold text-xs mr-3.5 ${p.status === 'done' ? 'text-[#04b95f]' : p.status === 'error' ? 'text-red-500' : 'text-[#ff8a00]'}`}>
+                        {p.status}
+                      </span>
+                      {p.updated_at && new Date(p.updated_at).toLocaleString('zh-CN')}
+                    </p>
+                  </div>
+                  {p.preview_url && (
+                    <Link to={`/projects/${p.id}/workspace`} className="inline-flex items-center justify-center w-[58px] h-[42px] rounded-lg bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100">
+                      预览
+                    </Link>
+                  )}
+                  <button onClick={() => handleDelete(p.id)} className="text-slate-300 hover:text-red-400 transition-colors text-lg">♲</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* ── Right Panel: Stream ── */}
+      <aside className="self-start min-h-[780px] p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
+        <div className="flex items-center gap-3 pb-3.5">
+          <div className="grid place-items-center w-8 h-8 rounded-full bg-blue-50 text-[#1f6bff] text-base font-bold">▥</div>
+          <h2 className="text-[17px] font-semibold text-slate-700">数据回流</h2>
+          <span className="ml-auto text-xs text-[#00b76b]">● 实时更新</span>
         </div>
-        <ProjectList />
-      </section>
+        <div className="grid gap-2.5">
+          {STREAM_ITEMS.map((item, i) => (
+            <div key={i} className="grid grid-cols-[56px_1fr] gap-3.5 items-start min-h-[74px] p-4 rounded-[10px] bg-gradient-to-br from-white/80 to-[#f6faff]/85">
+              <span className="text-sm text-[#075bff]">
+                <i className="inline-block w-[7px] h-[7px] mr-1.5 rounded-full bg-[#2f76ff] shadow-[0_0_0_4px_rgba(47,118,255,0.12)]" />
+                {item.time}
+              </span>
+              <p className="text-sm text-[#243453] leading-relaxed">{item.text}</p>
+            </div>
+          ))}
+        </div>
+        <div className="flex justify-center gap-1 mt-3.5">
+          <span className="w-[18px] h-[7px] rounded-full bg-[#1f6bff]" />
+          <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
+          <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
+        </div>
+      </aside>
     </div>
   )
 }
