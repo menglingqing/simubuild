@@ -14,7 +14,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
 
   return (
-    <div className="flex min-h-screen bg-[#f5f8ff]">
+    <div className="flex h-screen overflow-hidden bg-[#f5f8ff]">
       {/* ── Sidebar ── */}
       <aside className="w-[240px] shrink-0 flex flex-col border-r border-[#e3eaf7] bg-white/80 backdrop-blur-xl">
         {/* Brand */}

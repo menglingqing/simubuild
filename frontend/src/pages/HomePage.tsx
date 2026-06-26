@@ -30,6 +30,8 @@ export function HomePage() {
   const [loading, setLoading] = useState(false)
   const [projects, setProjects] = useState<Project[]>([])
   const [projectsLoading, setProjectsLoading] = useState(true)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [deletingLoading, setDeletingLoading] = useState(false)
 
   useEffect(() => {
     listProjects().then(setProjects).catch(() => {}).finally(() => setProjectsLoading(false))
@@ -45,11 +47,18 @@ export function HomePage() {
     finally { setLoading(false) }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDeleteClick(id: string) {
+    setDeletingId(id)
+  }
+
+  async function handleDeleteConfirm() {
+    if (!deletingId) return
+    setDeletingLoading(true)
     try {
-      await deleteProject(id)
-      setProjects(prev => prev.filter(p => p.id !== id))
+      await deleteProject(deletingId)
+      setProjects(prev => prev.filter(p => p.id !== deletingId))
     } catch { alert('删除失败') }
+    finally { setDeletingLoading(false); setDeletingId(null) }
   }
 
   function handleQuickStart(p: string) { setPrompt(p) }
@@ -164,7 +173,7 @@ export function HomePage() {
                       预览
                     </Link>
                   )}
-                  <button onClick={() => handleDelete(p.id)} className="text-slate-300 hover:text-red-400 transition-colors text-lg">♲</button>
+                  <button onClick={() => handleDeleteClick(p.id)} className="text-slate-300 hover:text-red-400 transition-colors text-lg">♲</button>
                 </div>
               ))}
             </div>
@@ -196,6 +205,22 @@ export function HomePage() {
           <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
         </div>
       </aside>
+      {/* Delete confirmation modal */}
+      {deletingId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setDeletingId(null)} />
+          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-80 shadow-2xl">
+            <h3 className="text-sm font-medium text-zinc-800 mb-2">确认删除</h3>
+            <p className="text-sm text-zinc-400 mb-6">将永久删除该项目，包括所有生成的文件和预览容器。此操作不可撤销。</p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setDeletingId(null)} disabled={deletingLoading} className="px-4 py-2 text-xs text-zinc-500 hover:text-zinc-700">取消</button>
+              <button onClick={handleDeleteConfirm} disabled={deletingLoading} className="px-4 py-2 text-xs bg-red-600 text-white rounded-lg hover:bg-red-500 disabled:opacity-50">
+                {deletingLoading ? '删除中...' : '确认删除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
