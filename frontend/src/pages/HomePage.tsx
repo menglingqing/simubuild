@@ -4,12 +4,15 @@ import { createProject, listProjects, deleteProject, type Project } from '../lib
 import { useEffect } from 'react'
 
 const QUICK_STARTS = [
-  { icon: '♨', bg: '#fff0e6', color: '#ff7a1a', title: '爆款决策看板',
-    prompt: '帮我做一个服装品牌爆款基因分析看板。左侧商品池，中间基因链路，右侧仿真顾客原声，风格参考金融交易看板' },
-  { icon: '▥', bg: '#f2e9ff', color: '#9b4dff', title: '库存分析报表',
-    prompt: '帮我做一个库存周转分析报表。顶部核心指标卡片，中间品类明细表格，底部库存预警列表' },
-  { icon: '♙', bg: '#e8fff2', color: '#14c878', title: '顾客洞察面板',
-    prompt: '帮我做一个仿真顾客洞察面板。顶部筛选条件，左侧顾客标签分布，中间顾客原声流，右侧洞察建议' },
+  { bg: '#fff0e6', color: '#ff7a1a', title: '爆款决策看板',
+    prompt: '帮我做一个服装品牌爆款基因分析看板。左侧商品池，中间基因链路，右侧仿真顾客原声，风格参考金融交易看板',
+    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg> },
+  { bg: '#f2e9ff', color: '#9b4dff', title: '库存分析报表',
+    prompt: '帮我做一个库存周转分析报表。顶部核心指标卡片，中间品类明细表格，底部库存预警列表',
+    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> },
+  { bg: '#e8fff2', color: '#14c878', title: '顾客洞察面板',
+    prompt: '帮我做一个仿真顾客洞察面板。顶部筛选条件，左侧顾客标签分布，中间顾客原声流，右侧洞察建议',
+    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg> },
 ]
 
 const STREAM_ITEMS = [
@@ -107,15 +110,24 @@ export function HomePage() {
               className="w-full resize-none p-[18px] border border-[#dce5f4] rounded-lg outline-none bg-white/70 text-[#354263] text-[15px] font-inherit placeholder:text-slate-300 focus:border-blue-300 transition-colors"
             />
             <div className="flex items-center gap-3 mt-3.5">
-              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">▣ 示例模板</button>
-              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">☁ 上传需求</button>
-              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">▤ 知识库</button>
+              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                示例模板
+              </button>
+              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                上传附件
+              </button>
+              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+                知识库
+              </button>
               <button
                 onClick={handleGenerate}
                 disabled={loading || prompt.trim().length < 5}
                 className="ml-auto inline-flex items-center gap-2 h-[42px] px-[18px] rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_12px_24px_rgba(17,92,255,0.25)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
-                {loading ? '创建中...' : '🛠 生成页面'}
+                {loading ? '创建中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg> 生成页面</>}
               </button>
             </div>
           </div>
@@ -131,9 +143,9 @@ export function HomePage() {
                 onClick={() => handleQuickStart(qs.prompt)}
                 className="grid grid-cols-[56px_1fr_18px] gap-3.5 items-center min-h-[136px] p-[22px_18px] border border-[#e3eaf7] rounded-[10px] bg-white/80 text-left hover:shadow-md transition-shadow"
               >
-                <div className="grid place-items-center w-14 h-14 rounded-full text-[26px]" style={{ background: qs.bg, color: qs.color }}>{qs.icon}</div>
+                <div className="grid place-items-center w-14 h-14 rounded-full" style={{ background: qs.bg, color: qs.color }}>{qs.svg}</div>
                 <div><h3 className="mb-1.5 text-[17px] font-semibold text-slate-800">{qs.title}</h3><p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{qs.prompt.slice(0, 50)}...</p></div>
-                <strong className="text-slate-300 text-lg">›</strong>
+                <svg className="w-5 h-5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
             ))}
           </div>
@@ -188,7 +200,9 @@ export function HomePage() {
       {/* ── Right Panel: Stream ── */}
       <aside className="h-full overflow-hidden p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)] flex flex-col">
         <div className="flex items-center gap-3 pb-3.5 shrink-0">
-          <div className="grid place-items-center w-8 h-8 rounded-full bg-blue-50 text-[#1f6bff] text-base font-bold">▥</div>
+          <div className="grid place-items-center w-8 h-8 rounded-full bg-blue-50 text-[#1f6bff]">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </div>
           <h2 className="text-[17px] font-semibold text-slate-700">数据回流</h2>
           <span className="ml-auto text-xs text-[#00b76b]">● 实时更新</span>
         </div>
