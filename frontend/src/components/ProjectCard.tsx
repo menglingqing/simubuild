@@ -28,7 +28,7 @@ export function ProjectCard({ project, onDelete }: Props) {
 
   return (
     <>
-      <div className="flex items-center justify-between p-4 bg-zinc-50 border border-zinc-200 rounded-xl">
+      <div className="flex items-center justify-between p-4 bg-white border border-zinc-200 rounded-xl hover:shadow-sm transition-shadow">
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-zinc-800 truncate">{project.name}</div>
           <div className="flex items-center gap-2 mt-1">

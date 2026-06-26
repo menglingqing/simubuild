@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createProject } from '../lib/api'
 
-export function PromptInput() {
-  const [prompt, setPrompt] = useState('')
+export function PromptInput({ initialValue = '' }: { initialValue?: string }) {
+  const [prompt, setPrompt] = useState(initialValue)
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
 
