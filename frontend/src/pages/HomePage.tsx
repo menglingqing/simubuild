@@ -155,7 +155,7 @@ export function HomePage() {
         <section className="mt-9">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-base font-semibold text-slate-700">最近项目</h2>
-            <Link to="/marketplace" className="text-sm font-bold text-[#075bff]">查看全部 →</Link>
+            <Link to="/projects" className="text-sm font-bold text-[#075bff]">查看全部 →</Link>
           </div>
           {projectsLoading ? (
             <div className="text-center py-12">

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 const NAV_ITEMS = [
   { href: '/', label: '工作台', icon: 'home', match: '/' },
   { href: '/marketplace', label: '探索技能', icon: 'compass', badge: 'NEW', match: '/marketplace' },
-  { href: '#', label: '我的项目', icon: 'folder', match: null },
+  { href: '/projects', label: '我的项目', icon: 'folder', match: '/projects' },
   { href: '/marketplace', label: '广场', icon: 'grid', match: '/marketplace' },
   { href: '#', label: '知识库', icon: 'book', match: null },
   { href: '#', label: '设置', icon: 'gear', match: null },
@@ -78,7 +78,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
         <header className="flex items-center justify-between h-14 px-6 border-b border-[#e3eaf7] bg-white/80 backdrop-blur-xl">
-          <div className="font-bold text-sm text-slate-700">工作台</div>
+          <div className="font-bold text-sm text-slate-700">
+            {pathname === '/' ? '工作台' : pathname === '/projects' ? '我的项目' : pathname.startsWith('/marketplace') ? '广场' : ''}
+          </div>
           <div className="flex items-center gap-5">
             <div className="relative w-6 h-6 text-slate-400">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
