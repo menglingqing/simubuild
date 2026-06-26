@@ -186,7 +186,7 @@ export function HomePage() {
       </div>
 
       {/* ── Right Panel: Stream ── */}
-      <aside className="p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)] flex flex-col">
+      <aside className="h-full overflow-hidden p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)] flex flex-col">
         <div className="flex items-center gap-3 pb-3.5 shrink-0">
           <div className="grid place-items-center w-8 h-8 rounded-full bg-blue-50 text-[#1f6bff] text-base font-bold">▥</div>
           <h2 className="text-[17px] font-semibold text-slate-700">数据回流</h2>
