@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { getStepStreamUrl, stepBack, submitModification } from '../lib/api'
+import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate } from '../lib/api'
 import { AppHeader } from '../components/AppHeader'
 
 // ── Types ──────────────────────────────────────────────
@@ -47,6 +47,11 @@ export function WorkspacePage() {
   const [mode, setMode] = useState<Mode>('generating')
   const [chatInput, setChatInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPublish, setShowPublish] = useState(false)
+  const [publishName, setPublishName] = useState('')
+  const [publishDesc, setPublishDesc] = useState('')
+  const [publishTags, setPublishTags] = useState('')
+  const [publishing, setPublishing] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -105,12 +110,41 @@ export function WorkspacePage() {
     setBusy(false)
   }, [id])
 
-  // Start first step once id is available
+  // Start first step once id is available.
+  // If project already has a preview, skip generation and show existing result.
   const startedRef = useRef(false)
   useEffect(() => {
     if (!id || startedRef.current) return
     startedRef.current = true
-    runStep(0)
+
+    // Check if this is an existing completed project
+    getProject(id).then(project => {
+      if (project.preview_url) {
+        // Existing project with preview — show it directly in modifying mode
+        setPreviewUrl(project.preview_url)
+        setMode('modifying')
+        // Reconstruct step docs as done
+        const doneSteps: Message[] = []
+        if (project.requirement_spec) {
+          doneSteps.push(
+            { type: 'system', text: '已加载历史项目' } as ChatMsg,
+            { type: 'step', step: 'understand', label: '需求分析', status: 'done', output: project.requirement_spec } as StepDoc,
+            { type: 'step', step: 'architect', label: '页面架构', status: 'done', output: project.page_blueprint } as StepDoc,
+            { type: 'step', step: 'generate', label: '代码生成', status: 'done', output: { file_count: '?', files: [] } } as StepDoc,
+            { type: 'step', step: 'sandbox', label: '启动预览', status: 'done', output: { preview_url: project.preview_url } } as StepDoc,
+            { type: 'system', text: '✅ 预览已就绪，在下方输入修改意见继续调整。' } as ChatMsg,
+          )
+          setMessages(doneSteps)
+          setCurrentStepIdx(3) // All done
+        }
+      } else {
+        // New project — start generation
+        runStep(0)
+      }
+    }).catch(() => {
+      // Project not found or error — start fresh
+      runStep(0)
+    })
   }, [id, runStep])
 
   // ── Confirm / Back actions ────────────────────
@@ -124,6 +158,32 @@ export function WorkspacePage() {
       setMode('modifying')
       setMessages(prev => [...prev, { type: 'system', text: '✅ 页面已生成，在下方输入修改意见继续调整。' } as ChatMsg])
     }
+  }
+
+  // ── Publish ──────────────────────────────────
+
+  async function handlePublish() {
+    if (!id || !publishName.trim()) return
+    setPublishing(true)
+    try {
+      const result = await publishTemplate(
+        id,
+        publishName.trim(),
+        publishDesc.trim(),
+        publishTags.split(/[,，]/).map(t => t.trim()).filter(Boolean),
+      )
+      setShowPublish(false)
+      setPublishName('')
+      setPublishDesc('')
+      setPublishTags('')
+      setMessages(prev => [...prev, {
+        type: 'agent',
+        text: `📤 ${result.message}（ID: ${result.item_id}）`,
+      } as ChatMsg])
+    } catch (e: any) {
+      alert(e.message || '发布失败')
+    }
+    setPublishing(false)
   }
 
   // ── Chat submit (works in both generating & modifying modes) ──
@@ -274,10 +334,20 @@ export function WorkspacePage() {
                 </span>
               </>
             ) : (
-              <>
-                <span className="text-xs text-zinc-400 shrink-0">💬</span>
-                <span className="text-xs text-zinc-400">输入修改意见，Enter 发送</span>
-              </>
+              <div className="flex items-center justify-between w-full">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-zinc-400 shrink-0">💬</span>
+                  <span className="text-xs text-zinc-400">输入修改意见，Enter 发送</span>
+                </div>
+                {mode === 'modifying' && (
+                  <button
+                    onClick={() => setShowPublish(true)}
+                    className="text-xs px-3 py-1 bg-zinc-100 text-zinc-600 rounded-lg hover:bg-zinc-200 hover:text-zinc-800 transition-colors"
+                  >
+                    发布到广场
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -311,6 +381,59 @@ export function WorkspacePage() {
           )}
         </div>
       </div>
+
+      {/* Publish dialog */}
+      {showPublish && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowPublish(false)} />
+          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-96 shadow-2xl">
+            <h3 className="text-sm font-medium text-zinc-800 mb-4">发布到广场</h3>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs text-zinc-500">模板名称 *</label>
+                <input
+                  value={publishName}
+                  onChange={e => setPublishName(e.target.value)}
+                  placeholder="例如：爆款基因分析看板"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:border-zinc-400"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-zinc-500">描述</label>
+                <textarea
+                  value={publishDesc}
+                  onChange={e => setPublishDesc(e.target.value)}
+                  placeholder="描述这个模板的功能和适用场景..."
+                  rows={2}
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mt-1 resize-none focus:outline-none focus:border-zinc-400"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-zinc-500">标签（逗号分隔）</label>
+                <input
+                  value={publishTags}
+                  onChange={e => setPublishTags(e.target.value)}
+                  placeholder="服装, 爆款, 企划"
+                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:border-zinc-400"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-zinc-400 mt-4">提交后将进入审核队列，审核通过后出现在广场中。</p>
+            <div className="flex justify-end gap-2 mt-4">
+              <button onClick={() => setShowPublish(false)} className="px-4 py-2 text-xs text-zinc-500 hover:text-zinc-700">
+                取消
+              </button>
+              <button
+                onClick={handlePublish}
+                disabled={publishing || !publishName.trim()}
+                className="px-4 py-2 text-xs bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50"
+              >
+                {publishing ? '提交中...' : '提交审核'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

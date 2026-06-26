@@ -117,6 +117,19 @@ export async function listRegistryAgents(): Promise<Record<string, any>[]> {
   return res.json()
 }
 
+export async function publishTemplate(projectId: string, name: string, description: string, tags: string[]): Promise<{ status: string; item_id: string; review_status: string; message: string }> {
+  const res = await fetch(`${BASE}/marketplace/publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ project_id: projectId, name, description, tags }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.detail?.message || err.message || 'Publish failed')
+  }
+  return res.json()
+}
+
 // ── Step-by-step generation ──────────────────────────────
 
 export function getStepStreamUrl(projectId: string, step: string): string {
