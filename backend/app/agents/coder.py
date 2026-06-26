@@ -24,7 +24,7 @@ SYSTEM_PROMPT = """你是一个资深的前端工程师。根据页面结构蓝�
 - App.tsx 必须导入所有子组件并组装成完整页面
 - 每个 section 至少生成一个对应的组件文件
 - 组件之间通过 props 传递数据
-- mock 数据要丰富、真实（至少 5 条记录）
+- mock 数据要丰富、真实（至少 5 条记录），如果 requirement_spec 中有 customer_insights，必须把顾客原声、感知基因、购买驱动力整合到 mockData 和对应组件中
 - 布局使用 Tailwind grid/flex，与蓝图中的 layout 匹配
 - 白色背景（bg-white），干净明亮，卡片用浅灰（bg-zinc-50）配浅边框（border-zinc-200），文字深色（text-zinc-800/900）
 - 只返回 JSON，不要额外解释

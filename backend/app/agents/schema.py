@@ -94,7 +94,7 @@ class AgentFeedback:
 BUILTIN_AGENTS: list[AgentSchema] = [
     AgentSchema(
         id="builtin_analyst",
-        name="需求分析 Agent",
+        name="需求分析专家",
         role=AgentRole.ANALYST,
         version="1.0.0",
         input_fields=["user_input"],
@@ -107,7 +107,7 @@ BUILTIN_AGENTS: list[AgentSchema] = [
     ),
     AgentSchema(
         id="builtin_architect",
-        name="页面架构 Agent",
+        name="架构设计专家",
         role=AgentRole.ARCHITECT,
         version="1.0.0",
         input_fields=["requirement_spec"],
@@ -119,7 +119,7 @@ BUILTIN_AGENTS: list[AgentSchema] = [
     ),
     AgentSchema(
         id="builtin_coder",
-        name="代码生成 Agent",
+        name="工程化编程专家",
         role=AgentRole.CODER,
         version="1.0.0",
         input_fields=["page_blueprint", "user_input"],
@@ -131,7 +131,7 @@ BUILTIN_AGENTS: list[AgentSchema] = [
     ),
     AgentSchema(
         id="builtin_editor",
-        name="代码修改 Agent",
+        name="代码优化专家",
         role=AgentRole.EDITOR,
         version="1.0.0",
         input_fields=["modification_request", "generated_files"],

@@ -26,9 +26,9 @@ type Message = StepDoc | ChatMsg
 
 const STEPS: StepName[] = ['understand', 'architect', 'generate', 'sandbox']
 const STEP_LABEL: Record<StepName, string> = {
-  understand: '需求分析',
-  architect: '页面架构',
-  generate: '代码生成',
+  understand: '需求分析专家',
+  architect: '架构设计专家',
+  generate: '工程化编程专家',
   sandbox: '启动预览',
 }
 
