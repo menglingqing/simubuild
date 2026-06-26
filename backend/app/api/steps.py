@@ -108,13 +108,15 @@ async def _run_step(step: str, run_fn, state: BuilderState) -> dict:
 async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
     """Run Analyst agent with subagent progress, return via SSE."""
     from app.agents.analyst import run_analyst
-    import asyncio
 
     state = await _load_state(project_id, db)
-    progress_queue: asyncio.Queue = asyncio.Queue()
+
+    # Collect progress events into a list; the generator yields them all at once.
+    # SSE client receives them as they are yielded.
+    progress_events = []
 
     async def on_progress(persona_type: str, completed: int, total: int):
-        await progress_queue.put({
+        progress_events.append({
             "event": "subagent_progress",
             "persona": persona_type,
             "completed": completed,
@@ -122,29 +124,33 @@ async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
         })
 
     async def generator():
-        # Start the analyst (with progress callback) as a background task
-        analyst_task = asyncio.create_task(
-            _run_step_with_save("understand", run_analyst, state, on_progress)
-        )
+        # Yield initial working event
+        yield {
+            "event": "working",
+            "data": json.dumps({"step": "understand", "message": "需求分析专家: 正在分析需求..."}, ensure_ascii=False),
+        }
 
-        # Stream progress events
-        while not analyst_task.done():
-            try:
-                evt = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
-                yield {
-                    "event": evt["event"],
-                    "data": json.dumps(evt, ensure_ascii=False),
-                }
-            except asyncio.TimeoutError:
-                # No progress yet — keep waiting
-                yield {
-                    "event": "working",
-                    "data": json.dumps({"step": "understand", "message": "需求分析专家: 正在分析需求..."}, ensure_ascii=False),
-                }
-                continue
+        # Run the analyst directly in the generator
+        try:
+            result = await run_analyst(state, on_subagent_progress=on_progress)
+        except Exception as e:
+            yield {
+                "event": "error",
+                "data": json.dumps({"message": f"需求分析失败: {str(e)}"}, ensure_ascii=False),
+            }
+            return
 
-        # Analyst done — get result
-        result = await analyst_task
+        # Save to DB
+        async with async_session() as sdb:
+            await _save_state(result, sdb)
+
+        # Yield any progress events that accumulated
+        for evt in progress_events:
+            yield {
+                "event": evt["event"],
+                "data": json.dumps(evt, ensure_ascii=False),
+            }
+
         if result.get("error"):
             yield {
                 "event": "error",
