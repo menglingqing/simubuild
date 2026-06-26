@@ -64,9 +64,9 @@ export function HomePage() {
   function handleQuickStart(p: string) { setPrompt(p) }
 
   return (
-    <div className="grid grid-cols-[minmax(680px,1fr)_352px] gap-8 p-8 pr-6">
+    <div className="grid grid-cols-[minmax(680px,1fr)_352px] gap-8 p-8 pr-6 h-full">
       {/* ── Left Column ── */}
-      <div className="min-w-0">
+      <div className="min-w-0 overflow-y-auto">
         {/* Hero */}
         <section className="relative overflow-hidden min-h-[382px] pt-14 px-4">
           {/* SVG Art */}
@@ -173,7 +173,11 @@ export function HomePage() {
                       预览
                     </Link>
                   )}
-                  <button onClick={() => handleDeleteClick(p.id)} className="text-slate-300 hover:text-red-400 transition-colors text-lg">♲</button>
+                  <button onClick={() => handleDeleteClick(p.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
+                    </svg>
+                  </button>
                 </div>
               ))}
             </div>
@@ -182,24 +186,49 @@ export function HomePage() {
       </div>
 
       {/* ── Right Panel: Stream ── */}
-      <aside className="self-start min-h-[780px] p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
-        <div className="flex items-center gap-3 pb-3.5">
+      <aside className="p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)] flex flex-col">
+        <div className="flex items-center gap-3 pb-3.5 shrink-0">
           <div className="grid place-items-center w-8 h-8 rounded-full bg-blue-50 text-[#1f6bff] text-base font-bold">▥</div>
           <h2 className="text-[17px] font-semibold text-slate-700">数据回流</h2>
           <span className="ml-auto text-xs text-[#00b76b]">● 实时更新</span>
         </div>
-        <div className="grid gap-2.5">
-          {STREAM_ITEMS.map((item, i) => (
-            <div key={i} className="grid grid-cols-[56px_1fr] gap-3.5 items-start min-h-[74px] p-4 rounded-[10px] bg-gradient-to-br from-white/80 to-[#f6faff]/85">
-              <span className="text-sm text-[#075bff]">
-                <i className="inline-block w-[7px] h-[7px] mr-1.5 rounded-full bg-[#2f76ff] shadow-[0_0_0_4px_rgba(47,118,255,0.12)]" />
-                {item.time}
-              </span>
-              <p className="text-sm text-[#243453] leading-relaxed">{item.text}</p>
+
+        {/* Marquee container */}
+        <div className="flex-1 overflow-hidden relative">
+          <style>{`
+            @keyframes marquee-up { 0% { transform: translateY(0) } 100% { transform: translateY(-50%) } }
+            .marquee-track { animation: marquee-up 20s linear infinite; }
+            .marquee-track:hover { animation-play-state: paused; }
+          `}</style>
+          <div className="marquee-track">
+            <div className="grid gap-2.5 mb-2.5">
+              {STREAM_ITEMS.map((item, i) => (
+                <div key={i} className="grid grid-cols-[56px_1fr] gap-3.5 items-start min-h-[74px] p-4 rounded-[10px] bg-gradient-to-br from-white/80 to-[#f6faff]/85">
+                  <span className="text-sm text-[#075bff]">
+                    <i className="inline-block w-[7px] h-[7px] mr-1.5 rounded-full bg-[#2f76ff] shadow-[0_0_0_4px_rgba(47,118,255,0.12)]" />
+                    {item.time}
+                  </span>
+                  <p className="text-sm text-[#243453] leading-relaxed">{item.text}</p>
+                </div>
+              ))}
             </div>
-          ))}
+            {/* Duplicate for seamless loop */}
+            <div className="grid gap-2.5">
+              {STREAM_ITEMS.map((item, i) => (
+                <div key={`dup-${i}`} className="grid grid-cols-[56px_1fr] gap-3.5 items-start min-h-[74px] p-4 rounded-[10px] bg-gradient-to-br from-white/80 to-[#f6faff]/85">
+                  <span className="text-sm text-[#075bff]">
+                    <i className="inline-block w-[7px] h-[7px] mr-1.5 rounded-full bg-[#2f76ff] shadow-[0_0_0_4px_rgba(47,118,255,0.12)]" />
+                    {item.time}
+                  </span>
+                  <p className="text-sm text-[#243453] leading-relaxed">{item.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className="flex justify-center gap-1 mt-3.5">
+
+        {/* Pager dots */}
+        <div className="flex justify-center gap-1 pt-3.5 shrink-0">
           <span className="w-[18px] h-[7px] rounded-full bg-[#1f6bff]" />
           <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
           <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
