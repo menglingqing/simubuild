@@ -54,6 +54,7 @@ export function WorkspacePage() {
   const [publishing, setPublishing] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const [subagentProgress, setSubagentProgress] = useState<{ persona: string; completed: number; total: number } | null>(null)
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -61,6 +62,8 @@ export function WorkspacePage() {
   }, [messages])
 
   // ── Run one step ──────────────────────────────
+  // understand: SSE (for subagent progress)
+  // others: fetch+JSON
 
   const runStep = useCallback(async (stepIdx: number) => {
     if (!id) return
@@ -68,46 +71,97 @@ export function WorkspacePage() {
     const step = STEPS[stepIdx]
     setCurrentStepIdx(stepIdx)
     setBusy(true)
+    setSubagentProgress(null)
 
     setMessages(prev => [
       ...prev,
-      { type: 'system', text: `正在${STEP_LABEL[step]}...` } as ChatMsg,
+      { type: 'system', text: `正在调度${STEP_LABEL[step]}执行...` } as ChatMsg,
       { type: 'step', step, label: STEP_LABEL[step], status: 'running', output: null } as StepDoc,
     ])
 
-    try {
+    if (step === 'understand') {
+      // ── SSE for understand (has subagent progress) ──
       const url = getStepStreamUrl(id, step)
-      const res = await fetch(url)
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: { message: '请求失败' } }))
-        throw new Error(err.detail?.message || `HTTP ${res.status}`)
-      }
-      const data = await res.json()
+      const es = new EventSource(url)
 
-      if (data.error) {
-        setMessages(prev => prev.map(m =>
-          isStepDoc(m) && m.step === step && m.status === 'running'
-            ? { ...m, status: 'error', error: data.error }
-            : m
-        ))
-      } else {
+      es.addEventListener('subagent_progress', (e: MessageEvent) => {
+        const data = JSON.parse(e.data)
+        setSubagentProgress({ persona: data.persona, completed: data.completed, total: data.total })
+      })
+
+      es.addEventListener('done', (e: MessageEvent) => {
+        const data = JSON.parse(e.data)
         setMessages(prev => prev.map(m =>
           isStepDoc(m) && m.step === step && m.status === 'running'
             ? { ...m, status: 'done', output: data.output }
             : m
         ))
-        if (step === 'sandbox' && data.output?.preview_url) {
-          setPreviewUrl(data.output.preview_url)
+        setBusy(false)
+        setSubagentProgress(null)
+        es.close()
+      })
+
+      es.addEventListener('error', (e: MessageEvent) => {
+        try {
+          const data = JSON.parse(e.data)
+          setMessages(prev => prev.map(m =>
+            isStepDoc(m) && m.step === step && m.status === 'running'
+              ? { ...m, status: 'error', error: data.message }
+              : m
+          ))
+        } catch {
+          setMessages(prev => prev.map(m =>
+            isStepDoc(m) && m.step === step && m.status === 'running'
+              ? { ...m, status: 'error', error: '连接失败' }
+              : m
+          ))
         }
+        setBusy(false)
+        setSubagentProgress(null)
+        es.close()
+      })
+
+      es.onerror = () => {
+        setBusy(false)
+        setSubagentProgress(null)
+        es.close()
       }
-    } catch (e: any) {
-      setMessages(prev => prev.map(m =>
-        isStepDoc(m) && m.step === step && m.status === 'running'
-          ? { ...m, status: 'error', error: e.message || '连接失败' }
-          : m
-      ))
+    } else {
+      // ── fetch+JSON for other steps ──
+      try {
+        const url = getStepStreamUrl(id, step)
+        const res = await fetch(url)
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: { message: '请求失败' } }))
+          throw new Error(err.detail?.message || `HTTP ${res.status}`)
+        }
+        const data = await res.json()
+
+        if (data.error) {
+          setMessages(prev => prev.map(m =>
+            isStepDoc(m) && m.step === step && m.status === 'running'
+              ? { ...m, status: 'error', error: data.error }
+              : m
+          ))
+        } else {
+          setMessages(prev => prev.map(m =>
+            isStepDoc(m) && m.step === step && m.status === 'running'
+              ? { ...m, status: 'done', output: data.output }
+              : m
+          ))
+          if (step === 'sandbox' && data.output?.preview_url) {
+            setPreviewUrl(data.output.preview_url)
+          }
+        }
+      } catch (e: any) {
+        setMessages(prev => prev.map(m =>
+          isStepDoc(m) && m.step === step && m.status === 'running'
+            ? { ...m, status: 'error', error: e.message || '连接失败' }
+            : m
+        ))
+      }
+      setBusy(false)
     }
-    setBusy(false)
   }, [id])
 
   // Start first step once id is available.
@@ -313,14 +367,23 @@ export function WorkspacePage() {
           {/* Agent status bar */}
           <div className="border-t border-zinc-200 px-4 py-2.5 flex items-center gap-2">
             {busy ? (
-              <>
-                <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
-                <span className="text-xs text-zinc-500">
-                  {mode === 'generating'
-                    ? `${STEP_LABEL[currentStep]} Agent 正在执行...`
-                    : '代码修改 Agent 正在修改页面...'}
-                </span>
-              </>
+              subagentProgress ? (
+                <>
+                  <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span className="text-xs text-zinc-500">
+                    👤 仿真顾客调研中 ({subagentProgress.completed}/{subagentProgress.total}) — {subagentProgress.persona}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                  <span className="text-xs text-zinc-500">
+                    {mode === 'generating'
+                      ? `${STEP_LABEL[currentStep]} 正在执行...`
+                      : '代码优化专家 正在修改页面...'}
+                  </span>
+                </>
+              )
             ) : currentStepDoc?.status === 'error' ? (
               <>
                 <span className="text-xs text-red-400 shrink-0">⚠️</span>

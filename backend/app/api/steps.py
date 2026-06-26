@@ -106,17 +106,88 @@ async def _run_step(step: str, run_fn, state: BuilderState) -> dict:
 
 @router.get("/{project_id}/steps/understand")
 async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
-    """Run Analyst agent, return requirement spec for review."""
+    """Run Analyst agent with subagent progress, return via SSE."""
     from app.agents.analyst import run_analyst
+    import asyncio
+
     state = await _load_state(project_id, db)
+    progress_queue: asyncio.Queue = asyncio.Queue()
 
-    async def run_and_save(s):
-        r = await run_analyst(s)
+    async def on_progress(persona_type: str, completed: int, total: int):
+        await progress_queue.put({
+            "event": "subagent_progress",
+            "persona": persona_type,
+            "completed": completed,
+            "total": total,
+        })
+
+    async def generator():
+        # Start the analyst (with progress callback) as a background task
+        analyst_task = asyncio.create_task(
+            _run_step_with_save("understand", run_analyst, state, on_progress)
+        )
+
+        # Stream progress events
+        while not analyst_task.done():
+            try:
+                evt = await asyncio.wait_for(progress_queue.get(), timeout=0.1)
+                yield {
+                    "event": evt["event"],
+                    "data": json.dumps(evt, ensure_ascii=False),
+                }
+            except asyncio.TimeoutError:
+                # No progress yet — keep waiting
+                yield {
+                    "event": "working",
+                    "data": json.dumps({"step": "understand", "message": "需求分析专家: 正在分析需求..."}, ensure_ascii=False),
+                }
+                continue
+
+        # Analyst done — get result
+        result = await analyst_task
+        if result.get("error"):
+            yield {
+                "event": "error",
+                "data": json.dumps({"message": result["error"]}, ensure_ascii=False),
+            }
+        else:
+            doc = result.get("requirement_spec")
+            yield {
+                "event": "done",
+                "data": json.dumps({"step": "understand", "output": doc}, ensure_ascii=False),
+            }
+
+    return EventSourceResponse(generator())
+
+
+async def _run_step_with_save(step: str, run_fn, state, on_progress=None) -> dict:
+    """Run an agent step, save to DB, return result dict."""
+    try:
+        if on_progress:
+            result = await run_fn(state, on_subagent_progress=on_progress)
+        else:
+            result = await run_fn(state)
         async with async_session() as sdb:
-            await _save_state(r, sdb)
-        return r
+            await _save_state(result, sdb)
+    except Exception as e:
+        return {"error": f"执行失败: {str(e)}"}
 
-    return await _run_step("understand", run_and_save, state)
+    if result.get("error"):
+        return {"error": result["error"]}
+
+    if step == "understand":
+        doc = result.get("requirement_spec")
+    elif step == "architect":
+        doc = result.get("page_blueprint")
+    elif step == "generate":
+        files = result.get("generated_files", {})
+        doc = {"file_count": len(files), "files": sorted(files.keys())}
+    elif step == "sandbox":
+        doc = {"preview_url": result.get("preview_url")}
+    else:
+        doc = None
+
+    return {"step": step, "output": doc, "error": None}
 
 
 @router.get("/{project_id}/steps/architect")
