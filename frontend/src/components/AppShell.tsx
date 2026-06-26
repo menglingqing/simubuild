@@ -2,12 +2,12 @@ import { Link, useLocation } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
 const NAV_ITEMS = [
-  { href: '/', label: '工作台', icon: 'home', exact: true },
-  { href: '/marketplace', label: '探索技能', icon: 'compass', badge: 'NEW' },
-  { href: '/', label: '我的项目', icon: 'folder' },
-  { href: '/marketplace?type=template', label: '模板中心', icon: 'grid' },
-  { href: '#', label: '知识库', icon: 'book', reserve: '预留' },
-  { href: '#', label: '设置', icon: 'gear' },
+  { href: '/', label: '工作台', icon: 'home', match: '/' },
+  { href: '/marketplace', label: '探索技能', icon: 'compass', badge: 'NEW', match: '/marketplace' },
+  { href: '#', label: '我的项目', icon: 'folder', match: null },
+  { href: '/marketplace', label: '广场', icon: 'grid', match: '/marketplace' },
+  { href: '#', label: '知识库', icon: 'book', match: null },
+  { href: '#', label: '设置', icon: 'gear', match: null },
 ]
 
 function NavIcon({ name, className = '' }: { name: string; className?: string }) {
@@ -44,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Nav */}
         <nav className="grid gap-2 p-5">
           {NAV_ITEMS.map(item => {
-            const active = item.exact ? pathname === item.href : pathname.startsWith(item.href.replace('?type=template', ''))
+            const active = item.match ? pathname === item.match || pathname.startsWith(item.match + '/') : false
             return (
               <Link
                 key={item.label}
@@ -59,9 +59,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span>{item.label}</span>
                 {item.badge && (
                   <span className="ml-auto px-2 py-0.5 rounded-full bg-red-50 text-[#ff3c58] text-[11px] font-bold">NEW</span>
-                )}
-                {item.reserve && (
-                  <span className="ml-auto px-2 py-0.5 rounded-full bg-slate-100 text-slate-400 text-[11px]">{item.reserve}</span>
                 )}
               </Link>
             )
