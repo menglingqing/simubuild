@@ -29,8 +29,23 @@ class BuilderState(TypedDict):
     iteration_count: int
     log_messages: Annotated[List[str], add]
 
+    # ── Ecosystem: dynamic Agent pipeline ──
+    # The sequence of agent IDs that form this project's pipeline.
+    # Default: the 4 built-in agents. Users can swap in community agents.
+    active_agents: Optional[list[str]]
 
-def make_initial_state(project_id: str, user_input: str, project_dir: str) -> BuilderState:
+    # ── Ecosystem: cross-Agent feedback chain ──
+    # Downstream agents can leave feedback for upstream agents,
+    # accumulating training data for prompt improvement over time.
+    feedback_chain: Optional[list[dict]]
+
+
+def make_initial_state(
+    project_id: str,
+    user_input: str,
+    project_dir: str,
+    active_agents: list[str] | None = None,
+) -> BuilderState:
     return BuilderState(
         project_id=project_id,
         user_input=user_input,
@@ -47,6 +62,13 @@ def make_initial_state(project_id: str, user_input: str, project_dir: str) -> Bu
         error=None,
         iteration_count=0,
         log_messages=[f"Created project {project_id}"],
+        active_agents=active_agents or [
+            "builtin_analyst",
+            "builtin_architect",
+            "builtin_coder",
+            "builtin_editor",
+        ],
+        feedback_chain=[],
     )
 
 

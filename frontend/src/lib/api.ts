@@ -57,6 +57,66 @@ export function getPreviewUrl(projectId: string): string {
   return `${BASE}/projects/${projectId}/preview`
 }
 
+// ── Marketplace ─────────────────────────────────────
+
+export interface MarketplaceItem {
+  id: string
+  type: 'agent' | 'template' | 'component'
+  name: string
+  description: string
+  author: string
+  version: string
+  installs: number
+  tags: string[]
+  icon: string
+  rating: { avg: number; count: number }
+  schema?: Record<string, any>
+  created_at?: string
+}
+
+export async function listMarketplaceItems(params?: {
+  type?: string; tag?: string; search?: string; sort?: string
+}): Promise<MarketplaceItem[]> {
+  const sp = new URLSearchParams()
+  if (params?.type) sp.set('type', params.type)
+  if (params?.tag) sp.set('tag', params.tag)
+  if (params?.search) sp.set('search', params.search)
+  if (params?.sort) sp.set('sort', params.sort)
+  const res = await fetch(`${BASE}/marketplace/items?${sp}`)
+  if (!res.ok) throw new Error('Failed to fetch marketplace items')
+  return res.json()
+}
+
+export async function getMarketplaceItem(id: string): Promise<MarketplaceItem> {
+  const res = await fetch(`${BASE}/marketplace/items/${id}`)
+  if (!res.ok) throw new Error('Item not found')
+  return res.json()
+}
+
+export async function installItem(id: string): Promise<{ status: string }> {
+  const res = await fetch(`${BASE}/marketplace/items/${id}/install`, { method: 'POST' })
+  if (!res.ok) throw new Error('Failed to install')
+  return res.json()
+}
+
+export async function uninstallItem(id: string): Promise<{ status: string }> {
+  const res = await fetch(`${BASE}/marketplace/items/${id}/install`, { method: 'DELETE' })
+  if (!res.ok) throw new Error('Failed to uninstall')
+  return res.json()
+}
+
+export async function listInstalledAgents(): Promise<{ agent_id: string; version: string }[]> {
+  const res = await fetch(`${BASE}/marketplace/installed`)
+  if (!res.ok) throw new Error('Failed to fetch installed agents')
+  return res.json()
+}
+
+export async function listRegistryAgents(): Promise<Record<string, any>[]> {
+  const res = await fetch(`${BASE}/marketplace/agents`)
+  if (!res.ok) throw new Error('Failed to fetch agents')
+  return res.json()
+}
+
 // ── Step-by-step generation ──────────────────────────────
 
 export function getStepStreamUrl(projectId: string, step: string): string {

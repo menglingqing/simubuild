@@ -6,10 +6,7 @@ from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.memory import MemorySaver
 
 from app.core.state import BuilderState
-from app.agents.analyst import run_analyst
-from app.agents.architect import run_architect
-from app.agents.coder import run_coder
-from app.agents.editor import run_editor
+from app.agents.registry import get_registry
 
 
 async def run_sandbox_node(state: BuilderState) -> BuilderState:
@@ -87,13 +84,16 @@ def build_builder_graph():
         error_handler → END
     """
     graph = StateGraph(BuilderState)
+    registry = get_registry()
 
-    # Add nodes
-    graph.add_node("understand", run_analyst)
-    graph.add_node("architect", run_architect)
-    graph.add_node("generate", run_coder)
+    # Add nodes — loaded from registry instead of hardcoded imports.
+    # Node names stay the same for backward compatibility with the steps API,
+    # but run functions come from the registry (allowing community agents).
+    graph.add_node("understand", registry.get_run_fn("builtin_analyst"))
+    graph.add_node("architect", registry.get_run_fn("builtin_architect"))
+    graph.add_node("generate", registry.get_run_fn("builtin_coder"))
     graph.add_node("sandbox", run_sandbox_node)
-    graph.add_node("modify", run_editor)
+    graph.add_node("modify", registry.get_run_fn("builtin_editor"))
     graph.add_node("error_handler", error_handler_node)
 
     graph.set_entry_point("understand")

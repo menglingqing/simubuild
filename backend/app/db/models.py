@@ -49,3 +49,35 @@ class FileSnapshot(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     project = relationship("Project", back_populates="file_snapshots")
+
+
+# ── Ecosystem: Marketplace ──────────────────────────────
+
+class MarketplaceItem(Base):
+    """An item in the Agent/Template/Component marketplace."""
+    __tablename__ = "marketplace_items"
+
+    id = Column(String, primary_key=True)            # "agent_fashion_analyst_v2"
+    type = Column(String, nullable=False)            # "agent" | "template" | "component"
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=False)
+    author = Column(String, nullable=False)
+    version = Column(String, nullable=False)         # "2.1.0"
+    rating = Column(String, default="0")             # JSON: {"avg": 4.7, "count": 23}
+    installs = Column(Integer, default=0)
+    tags = Column(Text, default="[]")                # JSON: ["服装", "企划"]
+    icon = Column(String, default="🧩")
+    schema_json = Column(Text, nullable=True)        # AgentSchema or blueprint JSON
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc),
+                        onupdate=lambda: datetime.now(timezone.utc))
+
+
+class AgentInstall(Base):
+    """Records which Agents a user has installed from the marketplace."""
+    __tablename__ = "agent_installs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    agent_id = Column(String, nullable=False)         # References MarketplaceItem.id
+    installed_version = Column(String, nullable=False)
+    installed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
