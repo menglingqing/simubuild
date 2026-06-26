@@ -83,6 +83,7 @@ export function WorkspacePage() {
       // ── SSE for understand (has subagent progress) ──
       const url = getStepStreamUrl(id, step)
       const es = new EventSource(url)
+      let resolved = false
 
       es.addEventListener('subagent_progress', (e: MessageEvent) => {
         const data = JSON.parse(e.data)
@@ -90,6 +91,7 @@ export function WorkspacePage() {
       })
 
       es.addEventListener('done', (e: MessageEvent) => {
+        resolved = true
         const data = JSON.parse(e.data)
         setMessages(prev => prev.map(m =>
           isStepDoc(m) && m.step === step && m.status === 'running'
@@ -102,6 +104,7 @@ export function WorkspacePage() {
       })
 
       es.addEventListener('error', (e: MessageEvent) => {
+        resolved = true
         try {
           const data = JSON.parse(e.data)
           setMessages(prev => prev.map(m =>
@@ -121,7 +124,10 @@ export function WorkspacePage() {
         es.close()
       })
 
+      // Ignore connection-level onerror during LLM execution (long silence).
+      // EventSource fires onerror on timeout; we wait for explicit done/error events.
       es.onerror = () => {
+        if (!resolved) return  // LLM still working, ignore timeout
         setBusy(false)
         setSubagentProgress(null)
         es.close()

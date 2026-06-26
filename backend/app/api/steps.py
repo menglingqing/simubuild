@@ -124,15 +124,44 @@ async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
         })
 
     async def generator():
+        import asyncio
+
         # Yield initial working event
         yield {
             "event": "working",
             "data": json.dumps({"step": "understand", "message": "需求分析专家: 正在分析需求..."}, ensure_ascii=False),
         }
 
-        # Run the analyst directly in the generator
+        # Run analyst in background, yield heartbeats to keep SSE alive
+        analyst_task = asyncio.ensure_future(
+            run_analyst(state, on_subagent_progress=on_progress)
+        )
+
+        while not analyst_task.done():
+            await asyncio.sleep(1)
+            # Yield accumulated progress events
+            while progress_events:
+                evt = progress_events.pop(0)
+                yield {
+                    "event": evt["event"],
+                    "data": json.dumps(evt, ensure_ascii=False),
+                }
+            yield {
+                "event": "heartbeat",
+                "data": json.dumps({"step": "understand"}, ensure_ascii=False),
+            }
+
+        # Drain remaining progress events
+        while progress_events:
+            evt = progress_events.pop(0)
+            yield {
+                "event": evt["event"],
+                "data": json.dumps(evt, ensure_ascii=False),
+            }
+
+        # Get result
         try:
-            result = await run_analyst(state, on_subagent_progress=on_progress)
+            result = analyst_task.result()
         except Exception as e:
             yield {
                 "event": "error",
@@ -143,13 +172,6 @@ async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
         # Save to DB
         async with async_session() as sdb:
             await _save_state(result, sdb)
-
-        # Yield any progress events that accumulated
-        for evt in progress_events:
-            yield {
-                "event": evt["event"],
-                "data": json.dumps(evt, ensure_ascii=False),
-            }
 
         if result.get("error"):
             yield {
