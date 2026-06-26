@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate } from '../lib/api'
-import { AppHeader } from '../components/AppHeader'
 
 // ── Types ──────────────────────────────────────────────
 
@@ -293,7 +292,20 @@ export function WorkspacePage() {
 
   return (
     <div className="h-screen flex flex-col bg-white">
-      <AppHeader />
+      {/* Header with publish button */}
+      <header className="border-b border-zinc-200 px-6 py-3 flex items-center justify-between shrink-0">
+        <span className="text-lg font-bold tracking-tight text-zinc-900">SimuBuild</span>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowPublish(true)}
+            disabled={mode !== 'modifying'}
+            className="text-xs px-4 py-1.5 bg-zinc-900 text-white rounded-lg hover:bg-zinc-800
+                       disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+          >
+            发布
+          </button>
+        </div>
+      </header>
       <div className="flex-1 flex overflow-hidden">
         {/* ── Left Panel: conversation ── */}
         <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
@@ -403,19 +415,9 @@ export function WorkspacePage() {
                 </span>
               </>
             ) : (
-              <div className="flex items-center justify-between w-full">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-zinc-400 shrink-0">💬</span>
-                  <span className="text-xs text-zinc-400">输入修改意见，Enter 发送</span>
-                </div>
-                {mode === 'modifying' && (
-                  <button
-                    onClick={() => setShowPublish(true)}
-                    className="text-xs px-3 py-1 bg-zinc-100 text-zinc-600 rounded-lg hover:bg-zinc-200 hover:text-zinc-800 transition-colors"
-                  >
-                    发布到广场
-                  </button>
-                )}
+              <div className="flex items-center gap-2 w-full">
+                <span className="text-xs text-zinc-400 shrink-0">💬</span>
+                <span className="text-xs text-zinc-400">输入修改意见，Enter 发送</span>
               </div>
             )}
           </div>
