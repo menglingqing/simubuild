@@ -26,7 +26,7 @@ SYSTEM_PROMPT = """你是一个资深的前端工程师。根据页面结构蓝�
 - 组件之间通过 props 传递数据
 - mock 数据要丰富、真实（至少 5 条记录）
 - 布局使用 Tailwind grid/flex，与蓝图中的 layout 匹配
-- 深色背景优先（bg-zinc-950），专业数据看板风格
+- 白色背景（bg-white），干净明亮，卡片用浅灰（bg-zinc-50）配浅边框（border-zinc-200），文字深色（text-zinc-800/900）
 - 只返回 JSON，不要额外解释
 - 不要包裹在 markdown 代码块中
 """

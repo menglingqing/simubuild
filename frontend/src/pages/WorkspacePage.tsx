@@ -239,7 +239,7 @@ export function WorkspacePage() {
                 <div key={i} className={`text-sm ${chat.type === 'user' ? 'text-right' : ''}`}>
                   <div className={`inline-block max-w-[85%] rounded-xl px-3 py-2 ${
                     chat.type === 'user'
-                      ? 'bg-zinc-900 text-white'
+                      ? 'bg-blue-500 text-white'
                       : 'bg-zinc-100 text-zinc-700'
                   }`}>
                     {chat.text}
