@@ -1,5 +1,6 @@
 import json
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel, Field
 
@@ -11,7 +12,6 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 class CreateProjectRequest(BaseModel):
     prompt: str = Field(..., min_length=5, max_length=5000)
-    data_source_id: str | None = Field(None)
 
 
 class ProjectResponse(BaseModel):
@@ -25,9 +25,13 @@ class ProjectResponse(BaseModel):
 
 
 @router.post("", status_code=202)
-async def create_project(req: CreateProjectRequest, db: AsyncSession = Depends(get_db)):
-    print(f"[CREATE] prompt={req.prompt[:40]}... ds_id={req.data_source_id}")
-    project = await project_service.create_project(req.prompt, db, data_source_id=req.data_source_id)
+async def create_project(
+    req: CreateProjectRequest,
+    data_source_id: Optional[str] = Body(None),
+    db: AsyncSession = Depends(get_db),
+):
+    print(f"[CREATE] prompt={req.prompt[:40]}... ds_id={data_source_id}")
+    project = await project_service.create_project(req.prompt, db, data_source_id=data_source_id)
     print(f"[CREATE] stored ds_id={project.data_source_id}")
     return {
         "project_id": project.id,
