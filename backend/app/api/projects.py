@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 class CreateProjectRequest(BaseModel):
     prompt: str = Field(..., min_length=5, max_length=5000)
-    data_source_id: str | None = None
+    data_source_id: str | None = Field(None)
 
 
 class ProjectResponse(BaseModel):

@@ -276,15 +276,27 @@ async def step_sandbox(project_id: str, db: AsyncSession = Depends(get_db)):
     if not state.get("generated_files"):
         raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先生成代码"})
 
-    # Inject data source path if available
+    # Inject data source path if available (check both project field and requirement_spec)
+    from app.db.models import DataSource as DsModel
+    from sqlalchemy import select as sa_select
+
+    data_source_id = None
+    # Priority 1: project.data_source_id
     project = await project_service.get_project(project_id, db)
     if project and project.data_source_id:
-        from app.db.models import DataSource as DsModel
-        from sqlalchemy import select as sa_select
-        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == project.data_source_id))
+        data_source_id = project.data_source_id
+    # Priority 2: requirement_spec.data_source (fallback)
+    if not data_source_id and state.get("requirement_spec"):
+        spec = state["requirement_spec"]
+        ds_info = spec.get("data_source", {})
+        data_source_id = ds_info.get("id")
+
+    if data_source_id:
+        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == data_source_id))
         ds = ds_result.scalar_one_or_none()
         if ds:
             state["data_source_path"] = ds.file_path
+            print(f"[Sandbox] Mounting data source: {ds.original_filename} at {ds.file_path}")
 
     async def run_and_save(s):
         sandbox_manager._copy_templates(s["project_dir"])
