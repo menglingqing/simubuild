@@ -21,7 +21,7 @@ def get_llm(temperature: float = 0.3) -> ChatOpenAI:
         api_key=config.deepseek_api_key,
         base_url=config.deepseek_base_url,
         temperature=temperature,
-        max_tokens=8192,
+        max_tokens=65536,
         timeout=120,
     )
 
