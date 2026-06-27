@@ -145,3 +145,45 @@ export async function stepBack(projectId: string, feedback: string): Promise<{ b
   if (!res.ok) throw new Error('Failed to go back')
   return res.json()
 }
+
+// ── Data Sources ────────────────────────────────────
+
+export interface DataSource {
+  id: string
+  name: string
+  original_filename: string
+  columns: { name: string; samples: string[] }[]
+  row_count: number
+  file_size: number
+  sample_data?: Record<string, any>[]
+  created_at?: string
+}
+
+export async function uploadDataSource(file: File, name: string): Promise<DataSource> {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('name', name)
+  const res = await fetch(`${BASE}/data-sources/upload`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.detail?.message || 'Upload failed')
+  }
+  return res.json()
+}
+
+export async function listDataSources(): Promise<DataSource[]> {
+  const res = await fetch(`${BASE}/data-sources`)
+  if (!res.ok) throw new Error('Failed to fetch data sources')
+  return res.json()
+}
+
+export async function getDataSource(id: string): Promise<DataSource> {
+  const res = await fetch(`${BASE}/data-sources/${id}`)
+  if (!res.ok) throw new Error('Data source not found')
+  return res.json()
+}
+
+export async function deleteDataSource(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/data-sources/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error('Failed to delete data source')
+}

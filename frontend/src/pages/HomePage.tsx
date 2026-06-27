@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { createProject, listProjects, deleteProject, type Project } from '../lib/api'
+import { createProject, listProjects, deleteProject, listDataSources, uploadDataSource, deleteDataSource, type Project, type DataSource } from '../lib/api'
 import { useEffect } from 'react'
 
 const QUICK_STARTS = [
@@ -35,6 +35,10 @@ export function HomePage() {
   const [projectsLoading, setProjectsLoading] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [deletingLoading, setDeletingLoading] = useState(false)
+  const [showDsModal, setShowDsModal] = useState(false)
+  const [dataSources, setDataSources] = useState<DataSource[]>([])
+  const [selectedDs, setSelectedDs] = useState<DataSource | null>(null)
+  const [dsUploading, setDsUploading] = useState(false)
 
   useEffect(() => {
     listProjects().then(setProjects).catch(() => {}).finally(() => setProjectsLoading(false))
@@ -65,6 +69,31 @@ export function HomePage() {
   }
 
   function handleQuickStart(p: string) { setPrompt(p) }
+
+  async function openDsModal() {
+    setShowDsModal(true)
+    try { setDataSources(await listDataSources()) } catch {}
+  }
+
+  async function handleDsUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setDsUploading(true)
+    try {
+      const ds = await uploadDataSource(file, file.name.replace('.csv', ''))
+      setDataSources(prev => [ds, ...prev])
+      setSelectedDs(ds)
+    } catch (err: any) { alert(err.message || '上传失败') }
+    finally { setDsUploading(false) }
+  }
+
+  async function handleDsDelete(id: string) {
+    try {
+      await deleteDataSource(id)
+      setDataSources(prev => prev.filter(d => d.id !== id))
+      if (selectedDs?.id === id) setSelectedDs(null)
+    } catch { alert('删除失败') }
+  }
 
   return (
     <div className="grid grid-cols-[minmax(680px,1fr)_352px] gap-8 p-8 pr-6 h-full">
@@ -114,9 +143,12 @@ export function HomePage() {
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
                 示例模板
               </button>
-              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
+              <button
+                onClick={openDsModal}
+                className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors"
+              >
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                上传附件
+                选择数据源{selectedDs ? ` (${selectedDs.name})` : ''}
               </button>
               <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
                 <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
@@ -248,6 +280,75 @@ export function HomePage() {
           <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
         </div>
       </aside>
+      {/* Data source selector modal */}
+      {showDsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowDsModal(false)} />
+          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-[560px] max-h-[80vh] overflow-auto shadow-2xl">
+            <h3 className="text-base font-semibold text-slate-800 mb-4">选择数据源</h3>
+
+            {/* Upload area */}
+            <label className="block border-2 border-dashed border-[#e3eaf7] rounded-xl p-6 text-center cursor-pointer hover:border-blue-300 transition-colors mb-4">
+              <input type="file" accept=".csv" onChange={handleDsUpload} className="hidden" disabled={dsUploading} />
+              {dsUploading ? (
+                <div className="flex items-center justify-center gap-2 text-slate-400">
+                  <div className="w-4 h-4 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
+                  <span className="text-sm">上传解析中...</span>
+                </div>
+              ) : (
+                <>
+                  <svg className="w-8 h-8 text-slate-300 mx-auto mb-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <p className="text-sm text-slate-400">拖拽或点击上传 CSV 文件</p>
+                  <p className="text-xs text-slate-300 mt-1">最大 500MB</p>
+                </>
+              )}
+            </label>
+
+            {/* Source list */}
+            {dataSources.length === 0 ? (
+              <p className="text-sm text-slate-400 text-center py-4">暂无数据源，上传一个 CSV 开始</p>
+            ) : (
+              <div className="space-y-2">
+                {dataSources.map(ds => (
+                  <div
+                    key={ds.id}
+                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-colors ${
+                      selectedDs?.id === ds.id ? 'border-blue-300 bg-blue-50' : 'border-[#e3eaf7] hover:bg-slate-50'
+                    }`}
+                    onClick={() => setSelectedDs(ds)}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-slate-700">{ds.name}</div>
+                      <div className="text-xs text-slate-400 mt-0.5">
+                        {ds.columns.length} 列 · {ds.row_count.toLocaleString()} 行 · {(ds.file_size / 1024 / 1024).toFixed(1)}MB
+                      </div>
+                      {selectedDs?.id === ds.id && ds.columns.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {ds.columns.slice(0, 8).map(c => (
+                            <span key={c.name} className="text-[10px] px-1.5 py-0.5 bg-white rounded border border-[#e3eaf7] text-slate-500">{c.name}</span>
+                          ))}
+                          {ds.columns.length > 8 && <span className="text-[10px] text-slate-400">+{ds.columns.length - 8}</span>}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      onClick={e => { e.stopPropagation(); handleDsDelete(ds.id) }}
+                      className="text-slate-300 hover:text-red-400 transition-colors ml-2 shrink-0"
+                    >
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-[#e3eaf7]">
+              <button onClick={() => setShowDsModal(false)} className="px-4 py-2 text-xs text-slate-500 hover:text-slate-700">关闭</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Delete confirmation modal */}
       {deletingId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">

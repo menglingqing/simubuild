@@ -81,3 +81,18 @@ class AgentInstall(Base):
     agent_id = Column(String, nullable=False)         # References MarketplaceItem.id
     installed_version = Column(String, nullable=False)
     installed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class DataSource(Base):
+    """Uploaded data sources (CSV files) available for project generation."""
+    __tablename__ = "data_sources"
+
+    id = Column(String, primary_key=True, default=lambda: "ds_" + uuid.uuid4().hex[:10])
+    name = Column(String, nullable=False)               # User-given name or filename
+    original_filename = Column(String, nullable=False)  # Original CSV filename
+    file_path = Column(String, nullable=False)          # Absolute path on disk
+    file_size = Column(Integer, default=0)              # File size in bytes
+    row_count = Column(Integer, default=0)              # Number of data rows
+    columns_json = Column(Text, default="[]")           # JSON: [{"name":"col1","type":"str","sample":["a","b"]}]
+    sample_data = Column(Text, default="[]")            # JSON: first 10 rows
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
