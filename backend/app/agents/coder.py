@@ -44,12 +44,30 @@ async def run_coder(state: BuilderState) -> BuilderState:
     try:
         blueprint = json.dumps(state["page_blueprint"], ensure_ascii=False)
         user_req = state["user_input"]
-        prompt = f"""页面蓝图:
+        req_spec = state.get("requirement_spec") or {}
+
+        # Include data source info if available
+        ds_info = ""
+        if req_spec.get("use_real_data") and req_spec.get("data_source"):
+            ds = req_spec["data_source"]
+            ds_info = f"""
+真实数据源:
+- 文件名: {ds.get('filename', 'data.csv')}
+- 列名: {', '.join(ds.get('columns', []))}
+- 行数: {ds.get('row_count', 0)}
+- 重要: 不要生成 mockData，在 App.tsx 中用 fetch('/data.csv') 加载真实 CSV 数据。手动解析 CSV（用 split），取前 50 行展示。
+- 根据 data_source 的 columns 选择最相关的字段展示在对应组件中。
+"""
+
+        prompt = f"""需求规格:
+{json.dumps(req_spec, ensure_ascii=False)}
+
+页面蓝图:
 {blueprint}
 
 用户原始需求:
 {user_req}
-
+{ds_info}
 请生成完整代码。"""
         raw = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=prompt, temperature=0.4)
 
