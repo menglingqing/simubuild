@@ -343,7 +343,14 @@ export function HomePage() {
             )}
 
             <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-[#e3eaf7]">
-              <button onClick={() => setShowDsModal(false)} className="px-4 py-2 text-xs text-slate-500 hover:text-slate-700">关闭</button>
+              <button onClick={() => { setSelectedDs(null); setShowDsModal(false) }} className="px-4 py-2 text-xs text-slate-500 hover:text-slate-700">清除选择</button>
+              <button
+                onClick={() => setShowDsModal(false)}
+                disabled={!selectedDs}
+                className="px-6 py-2 text-xs bg-[#115cff] text-white rounded-lg hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              >
+                确认
+              </button>
             </div>
           </div>
         </div>
