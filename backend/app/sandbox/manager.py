@@ -71,6 +71,12 @@ class SandboxManager:
         image_tag = f"simubuild-{project_id}:latest"
         container_name = f"simubuild-{project_id}"
 
+        print(f"[Sandbox] Building {project_id} from {project_path}")
+        print(f"[Sandbox] Files: {list(project_path.iterdir())}")
+        src_dir = project_path / "src"
+        if src_dir.exists():
+            print(f"[Sandbox] src/ files: {list(src_dir.iterdir())}")
+
         # Stop existing container if any
         self.stop(project_id)
 
@@ -81,11 +87,15 @@ class SandboxManager:
                 rm=True,
             )
         except BuildError as e:
+            print(f"[Sandbox] BUILD ERROR: {e}")
             raise SandboxError(f"Docker build failed: {e}", "SANDBOX_BUILD_FAIL")
+
+        print(f"[Sandbox] Build done, running container on port {port}")
 
         try:
             container = self.client.containers.run(
                 image=image_tag,
+                ports={"5173/tcp": port},
                 volumes=self._build_volumes(project_path, data_source_path),
                 detach=True,
                 remove=True,
