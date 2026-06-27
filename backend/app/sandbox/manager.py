@@ -103,18 +103,23 @@ class SandboxManager:
         preview_url = f"http://localhost:{port}"
 
         # Health check — wait for Vite to be ready (wall-clock timeout)
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + 60
+        last_error = ""
         while time.monotonic() < deadline:
             try:
-                resp = requests.get(preview_url, timeout=2)
+                resp = requests.get(preview_url, timeout=3)
                 if resp.status_code == 200:
                     break
-            except requests.RequestException:
-                pass
-            time.sleep(1)
+                last_error = f"HTTP {resp.status_code}"
+            except requests.RequestException as e:
+                last_error = str(e)[:100]
+            time.sleep(1.5)
         else:
             self.stop(project_id)
-            raise SandboxError("Preview container failed to start within 30s", "SANDBOX_TIMEOUT")
+            raise SandboxError(
+                f"Preview container failed to start within 60s (last: {last_error})",
+                "SANDBOX_TIMEOUT",
+            )
 
         self.used_ports[project_id] = port
         return preview_url
