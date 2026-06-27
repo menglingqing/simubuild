@@ -69,15 +69,45 @@ async def run_coder(state: BuilderState) -> BuilderState:
 {user_req}
 {ds_info}
 请生成完整代码。"""
+        from app.agents.llm import parse_json_response, LLMFormatError
+
         raw = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=prompt, temperature=0.4)
 
-        # Extract JSON from response
-        from app.agents.llm import parse_json_response
-        files = parse_json_response(raw)
+        files = None
+        # Attempt 1: parse directly
+        try:
+            files = parse_json_response(raw)
+        except LLMFormatError:
+            pass
+
+        # Attempt 2: retry with stricter format instruction
+        if not files:
+            retry_prompt = prompt + "\n\n【重要】上一次返回的 JSON 格式有误。请确保返回合法的 JSON，所有字符串必须正确闭合，不要截断。直接返回 JSON，不要任何额外文本。"
+            raw2 = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=retry_prompt, temperature=0.2)
+            try:
+                files = parse_json_response(raw2)
+            except LLMFormatError:
+                pass
+
+        # Attempt 3: regex fallback — extract file blocks manually
+        if not files:
+            import re
+            files = {}
+            # Match patterns like "filename.tsx": "content"
+            # or code blocks with file names
+            blocks = re.findall(r'"([^"]+\.(?:tsx?|css|json))"\s*:\s*"', raw)
+            if not blocks:
+                # Try to extract code blocks with filenames in comments
+                blocks = re.findall(r'//\s*(\S+\.(?:tsx?|css))\s*\n(.*?)(?=//\s*\S+\.(?:tsx?|css)|$)', raw, re.DOTALL)
+            if not blocks:
+                raise Exception("代码生成JSON解析失败，重试一次后仍无法解析，请检查LLM返回格式")
+
+        if not files:
+            raise Exception("代码生成失败：无法从LLM返回中提取任何文件")
 
         state["generated_files"] = files
         state["log_messages"] = state.get("log_messages", []) + [
-            f"Coder: 生成了 {len(files)} 个文件: {', '.join(list(files.keys())[:5])}..."
+            f"工程化编程专家: 生成了 {len(files)} 个文件: {', '.join(list(files.keys())[:5])}..."
         ]
     except Exception as e:
         state["error"] = f"代码生成失败: {e}"
