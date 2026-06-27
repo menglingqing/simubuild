@@ -48,7 +48,7 @@ export function HomePage() {
     if (!prompt.trim() || prompt.trim().length < 5) return
     setLoading(true)
     try {
-      const { project_id } = await createProject(prompt.trim())
+      const { project_id } = await createProject(prompt.trim(), selectedDs?.id)
       navigate(`/projects/${project_id}/workspace`)
     } catch { alert('创建失败，请重试') }
     finally { setLoading(false) }

@@ -41,6 +41,17 @@ class SandboxManager:
         self._copy_dir_contents(TEMPLATE_DIR, project_path)
 
     @staticmethod
+    def _build_volumes(project_path: Path, data_source_path: str | None = None) -> dict:
+        """Build volume mounts for the Docker container."""
+        volumes = {str(project_path / "src"): {"bind": "/app/src", "mode": "rw"}}
+        if data_source_path:
+            ds_path = Path(data_source_path)
+            if ds_path.exists():
+                # Mount CSV into public/ so the page can fetch it at /data.csv
+                volumes[str(ds_path)] = {"bind": "/app/public/data.csv", "mode": "ro"}
+        return volumes
+
+    @staticmethod
     def _copy_dir_contents(src: Path, dst: Path) -> None:
         """Recursively copy src → dst, skipping files that already exist."""
         dst.mkdir(parents=True, exist_ok=True)
@@ -52,7 +63,7 @@ class SandboxManager:
             elif item.is_dir():
                 SandboxManager._copy_dir_contents(item, dest)
 
-    def build_and_run(self, project_id: str, project_dir: str) -> str:
+    def build_and_run(self, project_id: str, project_dir: str, data_source_path: str | None = None) -> str:
         self._ensure_client()
         project_path = Path(project_dir)
 
@@ -75,8 +86,7 @@ class SandboxManager:
         try:
             container = self.client.containers.run(
                 image=image_tag,
-                ports={"5173/tcp": port},
-                volumes={str(project_path / "src"): {"bind": "/app/src", "mode": "rw"}},
+                volumes=self._build_volumes(project_path, data_source_path),
                 detach=True,
                 remove=True,
                 name=container_name,

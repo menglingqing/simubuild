@@ -123,6 +123,25 @@ async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
             "total": total,
         })
 
+    # Check if project has a data source
+    project = await project_service.get_project(project_id, db)
+    from app.db.models import DataSource as DsModel
+    from sqlalchemy import select as sa_select
+
+    ds_info = None
+    if project and project.data_source_id:
+        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == project.data_source_id))
+        ds = ds_result.scalar_one_or_none()
+        if ds:
+            ds_info = {
+                "id": ds.id,
+                "name": ds.name,
+                "filename": ds.original_filename,
+                "file_path": ds.file_path,
+                "columns": [c["name"] for c in (json.loads(ds.columns_json) if ds.columns_json else [])],
+                "row_count": ds.row_count,
+            }
+
     async def generator():
         import asyncio
 
@@ -139,35 +158,25 @@ async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
 
         while not analyst_task.done():
             await asyncio.sleep(1)
-            # Yield accumulated progress events
             while progress_events:
                 evt = progress_events.pop(0)
-                yield {
-                    "event": evt["event"],
-                    "data": json.dumps(evt, ensure_ascii=False),
-                }
-            yield {
-                "event": "heartbeat",
-                "data": json.dumps({"step": "understand"}, ensure_ascii=False),
-            }
+                yield {"event": evt["event"], "data": json.dumps(evt, ensure_ascii=False)}
+            yield {"event": "heartbeat", "data": json.dumps({"step": "understand"}, ensure_ascii=False)}
 
-        # Drain remaining progress events
         while progress_events:
             evt = progress_events.pop(0)
-            yield {
-                "event": evt["event"],
-                "data": json.dumps(evt, ensure_ascii=False),
-            }
+            yield {"event": evt["event"], "data": json.dumps(evt, ensure_ascii=False)}
 
-        # Get result
         try:
             result = analyst_task.result()
         except Exception as e:
-            yield {
-                "event": "error",
-                "data": json.dumps({"message": f"需求分析失败: {str(e)}"}, ensure_ascii=False),
-            }
+            yield {"event": "error", "data": json.dumps({"message": f"需求分析失败: {str(e)}"}, ensure_ascii=False)}
             return
+
+        # Inject data source info into requirement_spec
+        if ds_info and result.get("requirement_spec"):
+            result["requirement_spec"]["data_source"] = ds_info
+            result["requirement_spec"]["use_real_data"] = True
 
         # Save to DB
         async with async_session() as sdb:
@@ -266,6 +275,16 @@ async def step_sandbox(project_id: str, db: AsyncSession = Depends(get_db)):
     state = await _load_state(project_id, db)
     if not state.get("generated_files"):
         raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先生成代码"})
+
+    # Inject data source path if available
+    project = await project_service.get_project(project_id, db)
+    if project and project.data_source_id:
+        from app.db.models import DataSource as DsModel
+        from sqlalchemy import select as sa_select
+        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == project.data_source_id))
+        ds = ds_result.scalar_one_or_none()
+        if ds:
+            state["data_source_path"] = ds.file_path
 
     async def run_and_save(s):
         sandbox_manager._copy_templates(s["project_dir"])

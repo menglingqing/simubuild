@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 class CreateProjectRequest(BaseModel):
     prompt: str = Field(..., min_length=5, max_length=5000)
+    data_source_id: str | None = None
 
 
 class ProjectResponse(BaseModel):
@@ -25,7 +26,7 @@ class ProjectResponse(BaseModel):
 
 @router.post("", status_code=202)
 async def create_project(req: CreateProjectRequest, db: AsyncSession = Depends(get_db)):
-    project = await project_service.create_project(req.prompt, db)
+    project = await project_service.create_project(req.prompt, db, data_source_id=req.data_source_id)
     return {
         "project_id": project.id,
         "name": project.name,

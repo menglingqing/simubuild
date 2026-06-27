@@ -18,6 +18,7 @@ class Project(Base):
     status = Column(String, default="created")
     preview_url = Column(String, nullable=True)
     preview_port = Column(Integer, nullable=True)
+    data_source_id = Column(String, nullable=True)   # FK to DataSource.id
     requirement_spec = Column(Text, nullable=True)   # JSON string
     page_blueprint = Column(Text, nullable=True)     # JSON string
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

@@ -12,11 +12,11 @@ export interface Project {
   updated_at?: string
 }
 
-export async function createProject(prompt: string): Promise<{ project_id: string; name: string; status: string }> {
+export async function createProject(prompt: string, dataSourceId?: string): Promise<{ project_id: string; name: string; status: string }> {
   const res = await fetch(`${BASE}/projects`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt }),
+    body: JSON.stringify({ prompt, data_source_id: dataSourceId || null }),
   })
   if (!res.ok) throw new Error('Failed to create project')
   return res.json()

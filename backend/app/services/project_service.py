@@ -7,11 +7,12 @@ from app.db.models import Project, Conversation
 from app.sandbox.manager import sandbox_manager
 
 
-async def create_project(prompt: str, db: AsyncSession) -> Project:
+async def create_project(prompt: str, db: AsyncSession, data_source_id: str | None = None) -> Project:
     project = Project(
         name=_extract_name(prompt),
         prompt=prompt,
         status="created",
+        data_source_id=data_source_id,
     )
     db.add(project)
     await db.commit()

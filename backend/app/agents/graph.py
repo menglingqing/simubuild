@@ -43,7 +43,10 @@ async def run_sandbox_node(state: BuilderState) -> BuilderState:
                 file_path = src_dir / fname
                 file_path.parent.mkdir(parents=True, exist_ok=True)
                 file_path.write_text(content, encoding="utf-8")
-            preview_url = sandbox_manager.build_and_run(state["project_id"], project_dir)
+            preview_url = sandbox_manager.build_and_run(
+                state["project_id"], project_dir,
+                data_source_path=state.get("data_source_path"),
+            )
         else:
             # Hot update: just write modified files, Vite HMR handles the rest
             for fname, content in files.items():
