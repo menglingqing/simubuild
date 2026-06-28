@@ -52,6 +52,7 @@ const CAPABILITIES: CapabilityCard[] = [
 ]
 
 function categoryFromType(item: MarketplaceItem) {
+  if (item.type === 'persona_pool') return '顾客池'
   if (item.type === 'template') return '报告模板'
   if (item.type === 'agent') return '行业 Agent'
   return '分析模型'

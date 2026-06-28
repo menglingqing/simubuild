@@ -22,6 +22,37 @@ export async function createProject(prompt: string, dataSourceId?: string): Prom
   return res.json()
 }
 
+export interface CreateProjectOptions {
+  dataSourceId?: string
+  simuPlanId?: string
+  simuPlanName?: string
+  simuConcurrency?: number
+  simuSampleSize?: number
+  simuInterviewDepth?: string
+  personaPoolIds?: string[]
+  personaPoolNames?: string[]
+}
+
+export async function createResearchProject(prompt: string, options: CreateProjectOptions = {}): Promise<{ project_id: string; name: string; status: string }> {
+  const res = await fetch(`${BASE}/projects`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt,
+      data_source_id: options.dataSourceId || null,
+      simu_plan_id: options.simuPlanId || null,
+      simu_plan_name: options.simuPlanName || null,
+      simu_concurrency: options.simuConcurrency || null,
+      simu_sample_size: options.simuSampleSize || null,
+      simu_interview_depth: options.simuInterviewDepth || null,
+      persona_pool_ids: options.personaPoolIds || [],
+      persona_pool_names: options.personaPoolNames || [],
+    }),
+  })
+  if (!res.ok) throw new Error('Failed to create project')
+  return res.json()
+}
+
 export async function listProjects(): Promise<Project[]> {
   const res = await fetch(`${BASE}/projects`)
   if (!res.ok) throw new Error('Failed to list projects')
@@ -61,7 +92,7 @@ export function getPreviewUrl(projectId: string): string {
 
 export interface MarketplaceItem {
   id: string
-  type: 'agent' | 'template' | 'component'
+  type: 'agent' | 'template' | 'component' | 'persona_pool'
   name: string
   description: string
   author: string
@@ -72,6 +103,39 @@ export interface MarketplaceItem {
   rating: { avg: number; count: number }
   schema?: Record<string, any>
   created_at?: string
+}
+
+export interface SimuPlan {
+  id: string
+  name: string
+  concurrency: number
+  monthly_interviews: number
+  sample_limit: number
+  price: string
+  description: string
+}
+
+export interface PersonaPool {
+  id: string
+  name: string
+  segment: string
+  sample_count: number
+  included_in: string[]
+  tags: string[]
+  description: string
+  subscribed: boolean
+}
+
+export async function listSimuPlans(): Promise<{ current_plan_id: string; plans: SimuPlan[] }> {
+  const res = await fetch(`${BASE}/simu/plans`)
+  if (!res.ok) throw new Error('Failed to fetch Simu plans')
+  return res.json()
+}
+
+export async function listPersonaPools(): Promise<{ current_plan: SimuPlan; pools: PersonaPool[] }> {
+  const res = await fetch(`${BASE}/simu/persona-pools`)
+  if (!res.ok) throw new Error('Failed to fetch persona pools')
+  return res.json()
 }
 
 export async function listMarketplaceItems(params?: {

@@ -1,6 +1,19 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { createProject, listProjects, deleteProject, listDataSources, uploadDataSource, deleteDataSource, type Project, type DataSource } from '../lib/api'
+import {
+  createResearchProject,
+  listProjects,
+  deleteProject,
+  listDataSources,
+  uploadDataSource,
+  deleteDataSource,
+  listSimuPlans,
+  listPersonaPools,
+  type Project,
+  type DataSource,
+  type SimuPlan,
+  type PersonaPool,
+} from '../lib/api'
 import { useEffect } from 'react'
 
 const QUICK_STARTS = [
@@ -54,16 +67,47 @@ export function HomePage() {
   const [dataSources, setDataSources] = useState<DataSource[]>([])
   const [selectedDs, setSelectedDs] = useState<DataSource | null>(null)
   const [dsUploading, setDsUploading] = useState(false)
+  const [showSimuModal, setShowSimuModal] = useState(false)
+  const [simuPlans, setSimuPlans] = useState<SimuPlan[]>([])
+  const [personaPools, setPersonaPools] = useState<PersonaPool[]>([])
+  const [selectedPlan, setSelectedPlan] = useState<SimuPlan | null>(null)
+  const [selectedPoolIds, setSelectedPoolIds] = useState<string[]>(['pool_commuter_mature_women'])
+  const [sampleSize, setSampleSize] = useState(12)
+  const [interviewDepth, setInterviewDepth] = useState('标准深访')
 
   useEffect(() => {
     listProjects().then(setProjects).catch(() => {}).finally(() => setProjectsLoading(false))
+  }, [])
+
+  useEffect(() => {
+    Promise.all([listSimuPlans(), listPersonaPools()])
+      .then(([planResult, poolResult]) => {
+        setSimuPlans(planResult.plans)
+        const current = planResult.plans.find(plan => plan.id === planResult.current_plan_id) || poolResult.current_plan
+        setSelectedPlan(current)
+        setSampleSize(Math.min(12, current.sample_limit))
+        setPersonaPools(poolResult.pools)
+        const defaultSubscribed = poolResult.pools.filter(pool => pool.subscribed).slice(0, 1).map(pool => pool.id)
+        if (defaultSubscribed.length) setSelectedPoolIds(defaultSubscribed)
+      })
+      .catch(() => {})
   }, [])
 
   async function handleGenerate() {
     if (!prompt.trim() || prompt.trim().length < 5) return
     setLoading(true)
     try {
-      const { project_id } = await createProject(prompt.trim(), selectedDs?.id)
+      const selectedPools = personaPools.filter(pool => selectedPoolIds.includes(pool.id))
+      const { project_id } = await createResearchProject(prompt.trim(), {
+        dataSourceId: selectedDs?.id,
+        simuPlanId: selectedPlan?.id,
+        simuPlanName: selectedPlan?.name,
+        simuConcurrency: selectedPlan?.concurrency,
+        simuSampleSize: selectedPlan ? Math.min(sampleSize, selectedPlan.sample_limit) : sampleSize,
+        simuInterviewDepth: interviewDepth,
+        personaPoolIds: selectedPools.map(pool => pool.id),
+        personaPoolNames: selectedPools.map(pool => pool.name),
+      })
       navigate(`/projects/${project_id}/workspace`)
     } catch { alert('创建失败，请重试') }
     finally { setLoading(false) }
@@ -84,6 +128,18 @@ export function HomePage() {
   }
 
   function handleQuickStart(p: string) { setPrompt(p) }
+
+  function togglePool(id: string) {
+    setSelectedPoolIds(prev => (
+      prev.includes(id) ? prev.filter(poolId => poolId !== id) : [...prev, id]
+    ))
+  }
+
+  const selectedPools = personaPools.filter(pool => selectedPoolIds.includes(pool.id))
+  const effectiveSampleSize = selectedPlan ? Math.min(sampleSize, selectedPlan.sample_limit) : sampleSize
+  const estimatedMinutes = selectedPlan
+    ? Math.max(2, Math.ceil(effectiveSampleSize / Math.max(1, selectedPlan.concurrency)) * (interviewDepth === '多轮追问' ? 4 : interviewDepth === '快速问答' ? 2 : 3))
+    : 8
 
   async function openDsModal() {
     setShowDsModal(true)
@@ -170,6 +226,13 @@ export function HomePage() {
                 知识库
               </button>
               <button
+                onClick={() => setShowSimuModal(true)}
+                className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/></svg>
+                仿真顾客{selectedPools.length ? ` (${selectedPools.length})` : ''}
+              </button>
+              <button
                 onClick={handleGenerate}
                 disabled={loading || prompt.trim().length < 5}
                 className="ml-auto inline-flex items-center gap-2 h-[42px] px-[18px] rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_12px_24px_rgba(17,92,255,0.25)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
@@ -177,6 +240,24 @@ export function HomePage() {
                 {loading ? '创建中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg> 定制研报</>}
               </button>
             </div>
+          </div>
+
+          <div className="relative max-w-[860px] mt-3 grid grid-cols-[1fr_auto_auto] gap-3 text-xs">
+            <div className="rounded-lg border border-[#e3eaf7] bg-white/70 px-4 py-3 text-slate-500">
+              <b className="text-slate-700">{selectedPlan?.name || 'Simu Plan'}</b>
+              <span className="mx-2">·</span>
+              并发 {selectedPlan?.concurrency || '-'} PLM
+              <span className="mx-2">·</span>
+              本次 {effectiveSampleSize} 样本
+              <span className="mx-2">·</span>
+              预计 {estimatedMinutes}-{estimatedMinutes + 2} 分钟
+            </div>
+            <div className="rounded-lg border border-[#e3eaf7] bg-white/70 px-4 py-3 font-bold text-slate-600">
+              {interviewDepth}
+            </div>
+            <button onClick={() => setShowSimuModal(true)} className="rounded-lg border border-[#cbdcff] bg-[#eaf1ff] px-4 py-3 font-extrabold text-[#2457d6]">
+              配置 Simu
+            </button>
           </div>
         </section>
 
@@ -390,6 +471,114 @@ export function HomePage() {
                 className="px-6 py-2 text-xs bg-[#115cff] text-white rounded-lg hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 确认
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Simu Plan and persona pool modal */}
+      {showSimuModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowSimuModal(false)} />
+          <div className="relative max-h-[84vh] w-[780px] overflow-auto rounded-xl border border-[#e3eaf7] bg-white p-6 shadow-2xl">
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div>
+                <div className="mb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#0b7d70]">Simu Plan</div>
+                <h3 className="text-xl font-extrabold text-slate-800">选择仿真顾客资产与并发计划</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-500">定制研报会关联你已订阅的 PLM 顾客池，并按 Plan 的并发上限调度访谈。</p>
+              </div>
+              <button onClick={() => setShowSimuModal(false)} className="text-sm font-bold text-slate-400 hover:text-slate-700">关闭</button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-3">
+              {simuPlans.map(plan => (
+                <button
+                  key={plan.id}
+                  onClick={() => {
+                    setSelectedPlan(plan)
+                    setSampleSize(current => Math.min(current, plan.sample_limit))
+                  }}
+                  className={`rounded-lg border p-4 text-left transition-colors ${
+                    selectedPlan?.id === plan.id ? 'border-[#3f73ff] bg-[#eef5ff]' : 'border-[#e3eaf7] hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="text-sm font-extrabold text-slate-800">{plan.name}</div>
+                  <div className="mt-1 text-xs font-bold text-[#2457d6]">{plan.price}</div>
+                  <div className="mt-3 text-xs leading-5 text-slate-500">并发 {plan.concurrency} · 样本上限 {plan.sample_limit}</div>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-6 grid grid-cols-[1fr_1fr] gap-4">
+              <label className="rounded-lg border border-[#e3eaf7] p-4">
+                <span className="text-xs font-extrabold text-slate-500">本次样本数</span>
+                <input
+                  type="range"
+                  min={1}
+                  max={selectedPlan?.sample_limit || 30}
+                  value={effectiveSampleSize}
+                  onChange={e => setSampleSize(Number(e.target.value))}
+                  className="mt-4 w-full"
+                />
+                <div className="mt-2 text-sm font-extrabold text-slate-800">{effectiveSampleSize} 位 PLM</div>
+              </label>
+
+              <label className="rounded-lg border border-[#e3eaf7] p-4">
+                <span className="text-xs font-extrabold text-slate-500">访谈深度</span>
+                <select
+                  value={interviewDepth}
+                  onChange={e => setInterviewDepth(e.target.value)}
+                  className="mt-4 h-10 w-full rounded-lg border border-[#dce5f4] bg-white px-3 text-sm font-bold text-slate-700 outline-none"
+                >
+                  <option>快速问答</option>
+                  <option>标准深访</option>
+                  <option>多轮追问</option>
+                </select>
+                <div className="mt-2 text-sm font-extrabold text-slate-800">预计 {estimatedMinutes}-{estimatedMinutes + 2} 分钟</div>
+              </label>
+            </div>
+
+            <div className="mt-6">
+              <h4 className="mb-3 text-sm font-extrabold text-slate-800">已订阅仿真顾客池</h4>
+              <div className="grid grid-cols-2 gap-3">
+                {personaPools.map(pool => (
+                  <button
+                    key={pool.id}
+                    onClick={() => pool.subscribed && togglePool(pool.id)}
+                    disabled={!pool.subscribed}
+                    className={`rounded-lg border p-4 text-left transition-colors ${
+                      selectedPoolIds.includes(pool.id)
+                        ? 'border-[#0b7d70] bg-[#f0fbf8]'
+                        : 'border-[#e3eaf7] bg-white hover:bg-slate-50'
+                    } disabled:cursor-not-allowed disabled:opacity-50`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="text-sm font-extrabold text-slate-800">{pool.name}</div>
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500">
+                        {pool.subscribed ? '已订阅' : '需升级'}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs leading-5 text-slate-500">{pool.description}</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {pool.tags.slice(0, 4).map(tag => (
+                        <span key={tag} className="rounded-full bg-white px-2 py-1 text-[11px] font-bold text-slate-500">{tag}</span>
+                      ))}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-between border-t border-[#e3eaf7] pt-4">
+              <div className="text-xs leading-5 text-slate-500">
+                本次将调用 {selectedPools.length} 个顾客池 · {effectiveSampleSize} 位 PLM · 并发 {selectedPlan?.concurrency || '-'}
+              </div>
+              <button
+                onClick={() => setShowSimuModal(false)}
+                className="rounded-lg bg-[#115cff] px-6 py-2 text-xs font-extrabold text-white hover:bg-blue-700"
+              >
+                确认配置
               </button>
             </div>
           </div>

@@ -16,7 +16,11 @@ SYSTEM_PROMPT = """你是一个资深的产品经理。你的任务是把用户�
   "style": "视觉风格偏好（如：数据看板、极简白、金融交易风）",
   "data_entities": ["需要的数据类型（如：商品、订单、顾客评价）"],
   "key_interactions": ["用户在这个页面上的关键操作"],
-  "research_questions": ["如果要做消费者调研，你会问哪3-5个问题？每个问题一行"]
+  "research_questions": ["如果要做消费者调研，你会问哪3-5个问题？每个问题一行"],
+  "simu_plan": {"id": "订阅计划ID", "name": "订阅计划名", "concurrency": 并发数},
+  "persona_pools": [{"id": "顾客池ID", "name": "顾客池名称"}],
+  "sample_size": 本次计划调用的PLM样本数,
+  "interview_depth": "快速问答 | 标准深访 | 多轮追问"
 }
 
 规则：
@@ -24,7 +28,8 @@ SYSTEM_PROMPT = """你是一个资深的产品经理。你的任务是把用户�
 2. sections 至少包含 3 个模块
 3. style 必须从常见风格中选一个最合适的
 4. research_questions 生成3-5个具体的调研问题，用于仿真顾客访谈
-5. 只返回 JSON，不要额外解释
+5. 如果用户输入包含 [Simu Research Configuration]，必须原样提取 simu_plan、persona_pools、sample_size、interview_depth
+6. 只返回 JSON，不要额外解释
 """
 
 
@@ -74,9 +79,14 @@ async def run_analyst(
 
             from app.agents.subagent import dispatch_customer_interviews
 
+            plan = spec.get("simu_plan") or {}
+            sample_size = spec.get("sample_size") or plan.get("concurrency") or 5
+            concurrency = plan.get("concurrency") or sample_size
+            max_parallel = max(1, min(int(sample_size), int(concurrency), 16))
+
             interview_results = await dispatch_customer_interviews(
                 questions=research_questions,
-                max_parallel=5,
+                max_parallel=max_parallel,
                 on_progress=on_subagent_progress,
             )
 

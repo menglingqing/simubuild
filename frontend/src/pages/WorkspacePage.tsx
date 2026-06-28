@@ -528,6 +528,8 @@ function ReportPreview({
   const sections = sectionNames(requirementSpec, reportBlueprint)
   const interviews = asArray(requirementSpec?.customer_insights?.interviews)
   const researchQuestions = asArray(requirementSpec?.research_questions || requirementSpec?.customer_insights?.research_questions)
+  const personaPools = asArray(requirementSpec?.persona_pools)
+  const simuPlan = requirementSpec?.simu_plan || {}
   const files = asArray(generatedOutput?.files)
   const title = compactText(titleOverride || reportBlueprint?.title || requirementSpec?.product_type, '交互式研究报告')
   const coreProblem = compactText(requirementSpec?.core_problem, '已完成研究流程，正在沉淀为可下钻、可追问、可导出的 HTML 研报。')
@@ -563,6 +565,20 @@ function ReportPreview({
         <p className="mt-5 max-w-5xl text-base font-medium leading-8 text-slate-600">
           基于 PLM 仿真顾客池、研究计划、报告结构与已生成资源，整理为可交互 HTML 研报。中间资源仅作为证据与下钻入口，最终阅读以本研报为主。
         </p>
+        {(simuPlan?.name || personaPools.length > 0) && (
+          <div className="mt-6 flex flex-wrap gap-2">
+            {simuPlan?.name && (
+              <span className="rounded-full bg-[#eaf1ff] px-3 py-1 text-xs font-extrabold text-[#2457d6]">
+                {simuPlan.name} · 并发 {simuPlan.concurrency || '-'} PLM
+              </span>
+            )}
+            {personaPools.map((pool: any) => (
+              <span key={pool.id || pool.name} className="rounded-full bg-[#f0fbf8] px-3 py-1 text-xs font-extrabold text-[#0b7d70]">
+                {pool.name}
+              </span>
+            ))}
+          </div>
+        )}
       </header>
 
       <div className="grid gap-8 px-10 py-9 lg:grid-cols-[minmax(0,1fr)_290px]">
@@ -687,6 +703,7 @@ function ReportPreview({
             <div className="mb-4 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">At A Glance</div>
             {[
               ['目标用户', targetUser],
+              ['Simu Plan', simuPlan?.name || '未配置'],
               ['研究模块', `${sections.length || 0} 个`],
               ['仿真样本', interviews.length ? `${interviews.length} 位` : '待汇总'],
               ['研报调整', `${reportEdits.length} 条`],
