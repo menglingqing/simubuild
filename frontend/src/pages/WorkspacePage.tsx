@@ -1,8 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate } from '../lib/api'
-
-// ── Types ──────────────────────────────────────────────
+import { getStepStreamUrl, stepBack, getProject, publishTemplate } from '../lib/api'
 
 type StepName = 'understand' | 'architect' | 'generate' | 'sandbox'
 type Mode = 'generating' | 'modifying'
@@ -25,17 +23,22 @@ type Message = StepDoc | ChatMsg
 
 const STEPS: StepName[] = ['understand', 'architect', 'generate', 'sandbox']
 const STEP_LABEL: Record<StepName, string> = {
-  understand: '需求分析专家',
-  architect: '架构设计专家',
-  generate: '工程化编程专家',
-  sandbox: '启动预览',
+  understand: '研究计划',
+  architect: '报告结构',
+  generate: '研报生成',
+  sandbox: '发布预览',
+}
+
+const STEP_HELP: Record<StepName, string> = {
+  understand: '拆解研究问题、目标样本、数据源与核心假设。',
+  architect: '组织执行摘要、方法、样本、洞察、建议和风险章节。',
+  generate: '生成交互式 HTML 研报与可下钻内容模块。',
+  sandbox: '准备研报预览环境，支持继续追问与导出。',
 }
 
 function isStepDoc(m: Message): m is StepDoc {
   return m.type === 'step'
 }
-
-// ── Component ──────────────────────────────────────────
 
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>()
@@ -51,18 +54,19 @@ export function WorkspacePage() {
   const [publishDesc, setPublishDesc] = useState('')
   const [publishTags, setPublishTags] = useState('')
   const [publishing, setPublishing] = useState(false)
-
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const [subagentProgress, setSubagentProgress] = useState<{ persona: string; completed: number; total: number } | null>(null)
+  const [reportTitleOverride, setReportTitleOverride] = useState<string | null>(null)
+  const [reportEdits, setReportEdits] = useState<string[]>([])
 
-  // Scroll to bottom on new messages
+  const consoleScrollRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
-
-  // ── Run one step ──────────────────────────────
-  // understand: SSE (for subagent progress)
-  // others: fetch+JSON
+    const el = consoleScrollRef.current
+    if (!el) return
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    })
+  }, [messages, subagentProgress])
 
   const runStep = useCallback(async (stepIdx: number) => {
     if (!id) return
@@ -74,12 +78,11 @@ export function WorkspacePage() {
 
     setMessages(prev => [
       ...prev,
-      { type: 'system', text: `正在调度${STEP_LABEL[step]}执行...` } as ChatMsg,
+      { type: 'system', text: `正在执行：${STEP_LABEL[step]}` } as ChatMsg,
       { type: 'step', step, label: STEP_LABEL[step], status: 'running', output: null } as StepDoc,
     ])
 
     if (step === 'understand') {
-      // ── SSE for understand (has subagent progress) ──
       const url = getStepStreamUrl(id, step)
       const es = new EventSource(url)
       let resolved = false
@@ -123,16 +126,13 @@ export function WorkspacePage() {
         es.close()
       })
 
-      // Ignore connection-level onerror during LLM execution (long silence).
-      // EventSource fires onerror on timeout; we wait for explicit done/error events.
       es.onerror = () => {
-        if (!resolved) return  // LLM still working, ignore timeout
+        if (!resolved) return
         setBusy(false)
         setSubagentProgress(null)
         es.close()
       }
     } else {
-      // ── fetch+JSON for other steps ──
       try {
         const url = getStepStreamUrl(id, step)
         const res = await fetch(url)
@@ -169,57 +169,43 @@ export function WorkspacePage() {
     }
   }, [id])
 
-  // Start first step once id is available.
-  // If project already has a preview, skip generation and show existing result.
   const startedRef = useRef(false)
   useEffect(() => {
     if (!id || startedRef.current) return
     startedRef.current = true
 
-    // Check if this is an existing completed project
     getProject(id).then(project => {
       if (project.preview_url) {
-        // Existing project with preview — show it directly in modifying mode
         setPreviewUrl(project.preview_url)
         setMode('modifying')
-        // Reconstruct step docs as done
-        const doneSteps: Message[] = []
         if (project.requirement_spec) {
-          doneSteps.push(
-            { type: 'system', text: '已加载历史项目' } as ChatMsg,
-            { type: 'step', step: 'understand', label: '需求分析', status: 'done', output: project.requirement_spec } as StepDoc,
-            { type: 'step', step: 'architect', label: '页面架构', status: 'done', output: project.page_blueprint } as StepDoc,
-            { type: 'step', step: 'generate', label: '代码生成', status: 'done', output: { file_count: '?', files: [] } } as StepDoc,
-            { type: 'step', step: 'sandbox', label: '启动预览', status: 'done', output: { preview_url: project.preview_url } } as StepDoc,
-            { type: 'system', text: '✅ 预览已就绪，在下方输入修改意见继续调整。' } as ChatMsg,
-          )
-          setMessages(doneSteps)
-          setCurrentStepIdx(3) // All done
+          setMessages([
+            { type: 'system', text: '已加载历史研报' } as ChatMsg,
+            { type: 'step', step: 'understand', label: '研究计划', status: 'done', output: project.requirement_spec } as StepDoc,
+            { type: 'step', step: 'architect', label: '报告结构', status: 'done', output: project.page_blueprint } as StepDoc,
+            { type: 'step', step: 'generate', label: '研报生成', status: 'done', output: { file_count: '?', files: [] } } as StepDoc,
+            { type: 'step', step: 'sandbox', label: '发布预览', status: 'done', output: { preview_url: project.preview_url } } as StepDoc,
+            { type: 'system', text: '研报预览已就绪，可继续追问或调整。' } as ChatMsg,
+          ])
+          setCurrentStepIdx(3)
         }
       } else {
-        // New project — start generation
         runStep(0)
       }
     }).catch(() => {
-      // Project not found or error — start fresh
       runStep(0)
     })
   }, [id, runStep])
-
-  // ── Confirm / Back actions ────────────────────
 
   const handleConfirm = () => {
     const next = currentStepIdx + 1
     if (next < STEPS.length) {
       runStep(next)
     } else {
-      // All steps done — switch to modify mode
       setMode('modifying')
-      setMessages(prev => [...prev, { type: 'system', text: '✅ 页面已生成，在下方输入修改意见继续调整。' } as ChatMsg])
+      setMessages(prev => [...prev, { type: 'system', text: '交互式研报已生成，可继续追问或导出。' } as ChatMsg])
     }
   }
-
-  // ── Publish ──────────────────────────────────
 
   async function handlePublish() {
     if (!id || !publishName.trim()) return
@@ -237,15 +223,13 @@ export function WorkspacePage() {
       setPublishTags('')
       setMessages(prev => [...prev, {
         type: 'agent',
-        text: `📤 ${result.message}（ID: ${result.item_id}）`,
+        text: `${result.message}（ID: ${result.item_id}）`,
       } as ChatMsg])
     } catch (e: any) {
       alert(e.message || '发布失败')
     }
     setPublishing(false)
   }
-
-  // ── Chat submit (works in both generating & modifying modes) ──
 
   const handleChatSubmit = async () => {
     if (!id || !chatInput.trim() || busy) return
@@ -255,10 +239,8 @@ export function WorkspacePage() {
     setBusy(true)
 
     if (mode === 'generating') {
-      // During generation: send feedback to re-run current step
       try {
         const result = await stepBack(id, text)
-        // Remove current step's messages
         setMessages(prev => {
           const idx = prev.findLastIndex(m => isStepDoc(m) && (m as StepDoc).step === STEPS[currentStepIdx])
           return idx >= 0 ? prev.slice(0, idx) : prev
@@ -269,235 +251,195 @@ export function WorkspacePage() {
         setMessages(prev => [...prev, { type: 'agent', text: '操作失败，请重试' } as ChatMsg])
       }
     } else {
-      // Modifying mode: send as modification
-      try {
-        const result = await submitModification(id, text)
-        setMessages(prev => [...prev, { type: 'agent', text: result.error ? `修改失败：${result.error}` : '已完成修改，预览已更新' } as ChatMsg])
-        if (result.preview_url) {
-          setPreviewUrl(result.preview_url + '?t=' + Date.now())
-        }
-      } catch {
-        setMessages(prev => [...prev, { type: 'agent', text: '修改失败，请重试' } as ChatMsg])
+      const titleUpdate = extractReportTitleEdit(text)
+      if (titleUpdate) {
+        setReportTitleOverride(titleUpdate)
       }
+      setReportEdits(prev => [...prev, text])
+      setMessages(prev => [...prev, { type: 'agent', text: '已更新右侧研报。中间资源不会因为本次意见被重新生成。' } as ChatMsg])
     }
     setBusy(false)
   }
 
-  // ── Render ────────────────────────────────────
-
   const currentStep = STEPS[currentStepIdx]
-  const currentStepDoc = messages.find(m =>
-    isStepDoc(m) && (m as StepDoc).step === currentStep
-  ) as StepDoc | undefined
+  const requirementSpec = (messages.find(m => isStepDoc(m) && m.step === 'understand') as StepDoc | undefined)?.output
+  const reportBlueprint = (messages.find(m => isStepDoc(m) && m.step === 'architect') as StepDoc | undefined)?.output
+  const generatedOutput = (messages.find(m => isStepDoc(m) && m.step === 'generate') as StepDoc | undefined)?.output
+  const reportReady = mode === 'modifying' || Boolean(previewUrl)
 
   return (
-    <div className="h-screen flex flex-col bg-white">
-      {/* Header with publish button */}
-      <header className="border-b border-zinc-200 px-6 py-3 flex items-center justify-between shrink-0">
-        <span className="text-lg font-bold tracking-tight text-zinc-900">SimuBuild</span>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setShowPublish(true)}
-            disabled={mode !== 'modifying'}
-            className="text-xs px-4 py-1.5 bg-zinc-900 text-white rounded-lg hover:bg-zinc-800
-                       disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-          >
-            发布
-          </button>
-        </div>
-      </header>
-      <div className="flex-1 flex overflow-hidden">
-        {/* ── Left Panel: conversation ── */}
-        <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {messages.map((m, i) => {
-              if (m.type === 'system') {
-                return (
-                  <div key={i} className="text-center">
-                    <span className="text-xs text-zinc-400 bg-zinc-100 rounded-full px-3 py-1">
-                      {(m as ChatMsg).text}
-                    </span>
-                  </div>
-                )
-              }
+    <div className="h-screen overflow-hidden bg-[#f4f7fb] text-[#152033]">
+      <div className="grid h-full grid-cols-[390px_minmax(0,1fr)]">
+        <aside className="flex h-screen min-w-0 flex-col overflow-hidden border-r border-[#e1e8f1] bg-[#f8fafc] px-6 py-6">
+          <div className="mb-5 flex shrink-0 items-center justify-between">
+            <div>
+              <h1 className="text-base font-extrabold">Research Console</h1>
+              <p className="mt-1 text-xs text-slate-500">PLM 仿真调研执行流</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => consoleScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="text-xs font-bold text-slate-400 hover:text-[#3f73ff]"
+              >
+                顶部
+              </button>
+              <span className="text-xs font-extrabold text-emerald-600">{busy ? '正在执行' : '待确认'}</span>
+            </div>
+          </div>
 
-              if (m.type === 'step') {
-                const step = m as StepDoc
+          <div ref={consoleScrollRef} className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <div className="space-y-3">
+              {STEPS.map((stepName, index) => {
+                const doc = messages.find(m => isStepDoc(m) && m.step === stepName) as StepDoc | undefined
+                const active = index === currentStepIdx && busy
+                const status = doc?.status || (index < currentStepIdx ? 'done' : 'pending')
                 return (
-                  <div key={i}>
-                    <div className={`rounded-xl p-4 border ${
-                      step.status === 'running' ? 'border-blue-200 bg-blue-50/50' :
-                      step.status === 'error' ? 'border-red-200 bg-red-50' :
-                      'border-zinc-200 bg-zinc-50'
-                    }`}>
-                      <div className="flex items-center gap-2 mb-2">
-                        {step.status === 'running' ? (
-                          <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                        ) : step.status === 'done' ? (
-                          <span className="text-green-500 text-sm">✓</span>
-                        ) : (
-                          <span className="text-red-500 text-sm">✗</span>
-                        )}
-                        <span className="text-sm font-medium text-zinc-700">{step.label}</span>
-                      </div>
-                      {step.status === 'done' && step.output && (
-                        <StepOutput step={step.step} output={step.output} />
-                      )}
-                      {step.status === 'error' && step.error && (
-                        <p className="text-xs text-red-500">{step.error}</p>
-                      )}
+                  <section
+                    key={stepName}
+                    className={`rounded-lg border p-4 ${
+                      active
+                        ? 'border-[#b9ccff] bg-white shadow-[0_0_0_3px_rgba(63,115,255,0.08)]'
+                        : status === 'done'
+                          ? 'border-[#c7eadf] bg-[#fbfffd]'
+                          : status === 'error'
+                            ? 'border-red-200 bg-red-50'
+                            : 'border-[#e1e8f1] bg-white'
+                    }`}
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <h2 className="text-sm font-extrabold">{STEP_LABEL[stepName]}</h2>
+                      <span className="text-xs font-bold text-slate-500">
+                        {active ? '执行中' : status === 'done' ? '完成' : status === 'error' ? '异常' : '等待中'}
+                      </span>
                     </div>
-
-                    {/* Confirm button for the active completed step */}
-                    {step.status === 'done' && step.step === currentStep && mode === 'generating' && (
-                      <div className="flex gap-2 mt-2">
-                        <button
-                          onClick={handleConfirm}
-                          disabled={busy}
-                          className="flex-1 py-1.5 text-xs bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 transition-colors"
-                        >
-                          {currentStepIdx < STEPS.length - 1 ? '确认，继续下一步 →' : '完成，开始预览 →'}
-                        </button>
-                      </div>
+                    <p className="mb-3 text-xs leading-5 text-slate-500">{STEP_HELP[stepName]}</p>
+                    {doc?.status === 'done' && doc.output && <StepOutput step={doc.step} output={doc.output} />}
+                    {doc?.status === 'error' && doc.error && <p className="text-xs text-red-500">{doc.error}</p>}
+                    {doc?.status === 'done' && doc.step === currentStep && mode === 'generating' && (
+                      <button
+                        onClick={handleConfirm}
+                        disabled={busy}
+                        className="mt-3 h-8 w-full rounded-lg bg-[#3f73ff] text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        {currentStepIdx < STEPS.length - 1 ? '确认，继续下一步' : '完成，查看研报'}
+                      </button>
                     )}
-                  </div>
+                  </section>
                 )
-              }
+              })}
+            </div>
 
-              // Chat messages
-              const chat = m as ChatMsg
-              return (
-                <div key={i} className={`text-sm ${chat.type === 'user' ? 'text-right' : ''}`}>
-                  <div className={`inline-block max-w-[85%] rounded-xl px-3 py-2 ${
-                    chat.type === 'user'
-                      ? 'bg-blue-500 text-white'
-                      : 'bg-zinc-100 text-zinc-700'
-                  }`}>
+            <div className="mt-3 space-y-2">
+              {messages.filter(m => !isStepDoc(m)).slice(-4).map((m, i) => {
+                const chat = m as ChatMsg
+                return (
+                  <div
+                    key={`${chat.type}-${i}-${chat.text}`}
+                    className={`rounded-lg px-3 py-2 text-xs leading-5 ${
+                      chat.type === 'user'
+                        ? 'ml-8 bg-[#eaf1ff] text-[#2457d6]'
+                        : 'bg-white text-slate-500'
+                    }`}
+                  >
                     {chat.text}
                   </div>
-                </div>
-              )
-            })}
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Agent status bar */}
-          <div className="border-t border-zinc-200 px-4 py-2.5 flex items-center gap-2">
-            {busy ? (
-              subagentProgress ? (
-                <>
-                  <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
-                  <span className="text-xs text-zinc-500">
-                    👤 仿真顾客调研中 ({subagentProgress.completed}/{subagentProgress.total}) — {subagentProgress.persona}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
-                  <span className="text-xs text-zinc-500">
-                    {mode === 'generating'
-                      ? `${STEP_LABEL[currentStep]} 正在执行...`
-                      : '代码优化专家 正在修改页面...'}
-                  </span>
-                </>
-              )
-            ) : currentStepDoc?.status === 'error' ? (
-              <>
-                <span className="text-xs text-red-400 shrink-0">⚠️</span>
-                <span className="text-xs text-red-400">步骤失败 — 输入修改意见后 Enter 重试</span>
-              </>
-            ) : mode === 'generating' && currentStepDoc?.status === 'done' ? (
-              <>
-                <span className="text-xs text-green-500 shrink-0">✓</span>
-                <span className="text-xs text-zinc-500">
-                  {STEP_LABEL[currentStep]}完成 — 请确认或输入修改意见后 Enter
-                </span>
-              </>
-            ) : (
-              <div className="flex items-center gap-2 w-full">
-                <span className="text-xs text-zinc-400 shrink-0">💬</span>
-                <span className="text-xs text-zinc-400">输入修改意见，Enter 发送</span>
-              </div>
-            )}
-          </div>
-
-          {/* Always-visible chat input */}
-          <form
-            onSubmit={e => { e.preventDefault(); handleChatSubmit() }}
-            className="border-t border-zinc-200 p-3"
-          >
-            <input
-              value={chatInput}
-              onChange={e => setChatInput(e.target.value)}
-              placeholder="描述你想要的修改..."
-              disabled={busy}
-              className="w-full bg-zinc-100 border border-zinc-200 rounded-lg px-3 py-2 text-sm
-                         text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400
-                         disabled:opacity-50"
-            />
-          </form>
-        </div>
-
-        {/* ── Right Panel: preview ── */}
-        <div className="flex-1 bg-zinc-100 flex items-center justify-center">
-          {previewUrl ? (
-            <iframe src={previewUrl} className="w-full h-full border-0" title="Preview" />
-          ) : (
-            <div className="text-center text-zinc-400">
-              <div className="text-4xl mb-3">👀</div>
-              <p className="text-sm">预览将在代码生成后展示</p>
-              <p className="text-xs text-zinc-300 mt-1">Agent 正在左侧工作...</p>
+                )
+              })}
             </div>
-          )}
-        </div>
+          </div>
+
+          <div className="mt-4 shrink-0 border-t border-[#e1e8f1] pt-4">
+            <div className="mb-2 min-h-4 text-xs text-slate-500">
+              {busy && subagentProgress
+                ? `仿真顾客访谈中 (${subagentProgress.completed}/${subagentProgress.total}) - ${subagentProgress.persona}`
+                : busy
+                  ? `${STEP_LABEL[currentStep]} 正在执行...`
+                  : '继续追问：如主推小红书，卖点应该怎么改？'}
+            </div>
+            <form onSubmit={e => { e.preventDefault(); handleChatSubmit() }}>
+              <input
+                value={chatInput}
+                onChange={e => setChatInput(e.target.value)}
+                placeholder="继续追问或输入调整意见..."
+                disabled={busy}
+                className="h-10 w-full rounded-lg border border-[#d8e1ee] bg-white px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400 focus:border-[#3f73ff] disabled:opacity-50"
+              />
+            </form>
+          </div>
+        </aside>
+
+        <main className="min-w-0 overflow-y-auto p-6">
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <div>
+              <h1 className="text-xl font-extrabold">轻熟通勤女装新品机会研究</h1>
+              <p className="mt-1 text-xs text-slate-500">交互式 HTML 研报 · 可下钻、可追问、可导出</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="h-9 rounded-lg border border-[#d8e1ee] bg-white px-4 text-xs font-bold text-slate-700">查看溯源</button>
+              <button className="h-9 rounded-lg border border-[#d8e1ee] bg-white px-4 text-xs font-bold text-slate-700">导出 PDF</button>
+              <button
+                onClick={() => setShowPublish(true)}
+                disabled={mode !== 'modifying'}
+                className="h-9 rounded-lg bg-[#3f73ff] px-4 text-xs font-bold text-white disabled:opacity-40"
+              >
+                发布
+              </button>
+            </div>
+          </div>
+
+          <ReportPreview
+            previewUrl={previewUrl}
+            ready={reportReady}
+            requirementSpec={requirementSpec}
+            reportBlueprint={reportBlueprint}
+            generatedOutput={generatedOutput}
+            titleOverride={reportTitleOverride}
+            reportEdits={reportEdits}
+          />
+        </main>
       </div>
 
-      {/* Publish dialog */}
       {showPublish && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowPublish(false)} />
-          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-96 shadow-2xl">
-            <h3 className="text-sm font-medium text-zinc-800 mb-4">发布到广场</h3>
+          <div className="absolute inset-0 bg-slate-900/30" onClick={() => setShowPublish(false)} />
+          <div className="relative w-96 rounded-xl border border-[#e1e8f1] bg-white p-6 shadow-2xl">
+            <h3 className="mb-4 text-sm font-extrabold text-slate-800">发布为研报模板</h3>
             <div className="space-y-3">
               <div>
-                <label className="text-xs text-zinc-500">模板名称 *</label>
+                <label className="text-xs text-slate-500">模板名称 *</label>
                 <input
                   value={publishName}
                   onChange={e => setPublishName(e.target.value)}
-                  placeholder="例如：爆款基因分析看板"
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:border-zinc-400"
+                  placeholder="例如：新品机会研究报告"
+                  className="mt-1 w-full rounded-lg border border-[#d8e1ee] bg-white px-3 py-2 text-sm outline-none focus:border-[#3f73ff]"
                 />
               </div>
               <div>
-                <label className="text-xs text-zinc-500">描述</label>
+                <label className="text-xs text-slate-500">描述</label>
                 <textarea
                   value={publishDesc}
                   onChange={e => setPublishDesc(e.target.value)}
-                  placeholder="描述这个模板的功能和适用场景..."
+                  placeholder="描述这个研报模板的适用场景..."
                   rows={2}
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mt-1 resize-none focus:outline-none focus:border-zinc-400"
+                  className="mt-1 w-full resize-none rounded-lg border border-[#d8e1ee] bg-white px-3 py-2 text-sm outline-none focus:border-[#3f73ff]"
                 />
               </div>
               <div>
-                <label className="text-xs text-zinc-500">标签（逗号分隔）</label>
+                <label className="text-xs text-slate-500">标签（逗号分隔）</label>
                 <input
                   value={publishTags}
                   onChange={e => setPublishTags(e.target.value)}
-                  placeholder="服装, 爆款, 企划"
-                  className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mt-1 focus:outline-none focus:border-zinc-400"
+                  placeholder="服装, 研报, 企划"
+                  className="mt-1 w-full rounded-lg border border-[#d8e1ee] bg-white px-3 py-2 text-sm outline-none focus:border-[#3f73ff]"
                 />
               </div>
             </div>
-            <p className="text-xs text-zinc-400 mt-4">提交后将进入审核队列，审核通过后出现在广场中。</p>
-            <div className="flex justify-end gap-2 mt-4">
-              <button onClick={() => setShowPublish(false)} className="px-4 py-2 text-xs text-zinc-500 hover:text-zinc-700">
-                取消
-              </button>
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setShowPublish(false)} className="px-4 py-2 text-xs font-bold text-slate-500">取消</button>
               <button
                 onClick={handlePublish}
                 disabled={publishing || !publishName.trim()}
-                className="px-4 py-2 text-xs bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-50"
+                className="rounded-lg bg-[#3f73ff] px-4 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
                 {publishing ? '提交中...' : '提交审核'}
               </button>
@@ -509,24 +451,284 @@ export function WorkspacePage() {
   )
 }
 
-// ── Step output renderers ─────────────────────────────
+function asArray(value: any): any[] {
+  return Array.isArray(value) ? value : []
+}
+
+function compactText(value: any, fallback = '待生成') {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback
+}
+
+function sectionNames(requirementSpec: any, reportBlueprint: any) {
+  const specSections = asArray(requirementSpec?.sections).filter(Boolean)
+  if (specSections.length) return specSections.map(String)
+
+  return asArray(reportBlueprint?.sections)
+    .map((section: any) => section?.name)
+    .filter(Boolean)
+    .map(String)
+}
+
+function extractReportTitleEdit(feedback: string) {
+  const normalized = feedback.trim()
+  const match = normalized.match(/(?:改成|改为|修改为|改名为)\s*[「《“"]?([^」》”"。，,]+)[」》”"]?/)
+  return match?.[1]?.trim() || null
+}
+
+function ReportPreview({
+  previewUrl,
+  ready,
+  requirementSpec,
+  reportBlueprint,
+  generatedOutput,
+  titleOverride,
+  reportEdits,
+}: {
+  previewUrl: string | null
+  ready: boolean
+  requirementSpec?: any
+  reportBlueprint?: any
+  generatedOutput?: any
+  titleOverride?: string | null
+  reportEdits: string[]
+}) {
+  if (!ready) {
+    return (
+      <section className="flex min-h-[calc(100vh-112px)] items-center justify-center rounded-lg border border-[#dfe6ef] bg-white px-10 shadow-[0_18px_48px_rgba(39,58,92,0.08)]">
+        <div className="max-w-xl text-center">
+          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#eef6ff] text-[#2457d6]">
+            <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              <path d="M9 7h7M9 11h7M9 15h4" />
+            </svg>
+          </div>
+          <div className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-[#0b7d70]">Interactive Research Report</div>
+          <h2 className="text-2xl font-extrabold text-[#152033]">等待研报生成结果</h2>
+          <p className="mt-4 text-sm leading-7 text-slate-600">
+            研报会在研究计划、仿真顾客访谈、数据分析和报告生成完成后展示。这里不会提前渲染示例结论，也不会把中间生成的看板当作最终报告。
+          </p>
+          <div className="mt-7 grid gap-3 text-left">
+            {[
+              ['1', '等待 Research Console 完成调研流程'],
+              ['2', '汇总真实输出的研究计划、访谈结果和数据证据'],
+              ['3', '生成可交互 HTML 研报后在此展示'],
+            ].map(([no, text]) => (
+              <div key={no} className="flex items-center gap-3 rounded-lg border border-[#e5ebf3] bg-[#f8fafc] px-4 py-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eaf1ff] text-xs font-extrabold text-[#2457d6]">{no}</span>
+                <span className="text-sm font-bold text-slate-600">{text}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    )
+  }
+
+  const sections = sectionNames(requirementSpec, reportBlueprint)
+  const interviews = asArray(requirementSpec?.customer_insights?.interviews)
+  const researchQuestions = asArray(requirementSpec?.research_questions || requirementSpec?.customer_insights?.research_questions)
+  const files = asArray(generatedOutput?.files)
+  const title = compactText(titleOverride || reportBlueprint?.title || requirementSpec?.product_type, '交互式研究报告')
+  const coreProblem = compactText(requirementSpec?.core_problem, '已完成研究流程，正在沉淀为可下钻、可追问、可导出的 HTML 研报。')
+  const targetUser = compactText(requirementSpec?.target_user)
+  const summaryCards = [
+    {
+      no: '01',
+      title: '研究问题',
+      body: coreProblem,
+    },
+    {
+      no: '02',
+      title: '目标用户',
+      body: targetUser,
+    },
+    {
+      no: '03',
+      title: '研报结构',
+      body: sections.length
+        ? `已规划 ${sections.length} 个模块：${sections.slice(0, 3).join('、')}${sections.length > 3 ? '等。' : '。'}`
+        : '报告结构已完成，等待结构化章节数据接入。'
+    },
+  ]
+
+  return (
+    <article className="overflow-hidden rounded-lg border border-[#dfe6ef] bg-white shadow-[0_18px_48px_rgba(39,58,92,0.08)]">
+      <header className="border-b border-[#e5ebf3] px-10 py-11">
+        <div className="mb-8 flex items-center justify-between gap-4">
+          <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#0b7d70]">Interactive Research Report</div>
+          <div className="rounded-full bg-[#f1f5f9] px-4 py-1 text-xs font-extrabold text-slate-500">Draft v0.8 · 2026.06</div>
+        </div>
+        <h2 className="max-w-5xl text-4xl font-extrabold leading-tight tracking-tight text-[#152033]">{title}</h2>
+        <p className="mt-5 max-w-5xl text-base font-medium leading-8 text-slate-600">
+          基于 PLM 仿真顾客池、研究计划、报告结构与已生成资源，整理为可交互 HTML 研报。中间资源仅作为证据与下钻入口，最终阅读以本研报为主。
+        </p>
+      </header>
+
+      <div className="grid gap-8 px-10 py-9 lg:grid-cols-[minmax(0,1fr)_290px]">
+        <main className="min-w-0">
+          <section>
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Executive Summary</div>
+                <h3 className="mt-2 text-2xl font-extrabold text-[#152033]">本次研报已沉淀的核心内容</h3>
+              </div>
+              {previewUrl && (
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-[#d8e1ee] bg-white px-4 text-xs font-extrabold text-slate-700 hover:border-[#3f73ff] hover:text-[#2457d6]"
+                >
+                  查看中间资源
+                </a>
+              )}
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {summaryCards.map(card => (
+                <div key={card.no} className="rounded-lg border border-[#e1e8f1] bg-white p-5">
+                  <div className="mb-5 text-3xl font-black text-[#3f73ff]">{card.no}</div>
+                  <h4 className="mb-3 text-base font-extrabold leading-6 text-[#152033]">{card.title}</h4>
+                  <p className="text-sm font-medium leading-7 text-slate-600">{card.body}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-8 rounded-lg border border-[#e1e8f1] bg-white p-6">
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <div>
+                <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Exhibit 1</div>
+                <h3 className="mt-2 text-xl font-extrabold text-[#152033]">研报资产与章节结构</h3>
+              </div>
+              <span className="rounded-full bg-[#edf4ff] px-3 py-1 text-xs font-extrabold text-[#2457d6]">
+                {interviews.length ? `样本 n=${interviews.length} PLM` : '样本待汇总'}
+              </span>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {[
+                ['研究模块', sections.length],
+                ['仿真访谈', interviews.length],
+                ['研报资源', files.length || generatedOutput?.file_count || 0],
+              ].map(([label, value]) => (
+                <div key={String(label)} className="rounded-lg bg-[#f8fafc] p-4">
+                  <div className="text-xs font-bold text-slate-400">{label}</div>
+                  <div className="mt-2 text-2xl font-black text-[#152033]">{value}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 space-y-3">
+              {(sections.length ? sections : ['研究计划', '报告结构', '研报生成']).slice(0, 5).map((name, index) => (
+                <div key={`${name}-${index}`} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4">
+                  <span className="text-xs font-extrabold text-slate-500">{name}</span>
+                  <div className="h-3 overflow-hidden rounded-full bg-[#edf2f7]">
+                    <div
+                      className="h-full rounded-full bg-[#0b7d70]"
+                      style={{ width: `${Math.max(32, 92 - index * 12)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {reportEdits.length > 0 && (
+            <section className="mt-8 rounded-lg border border-[#b9ccff] bg-[#f8fbff] p-6">
+              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#2457d6]">Report Revisions</div>
+              <h3 className="mt-2 text-xl font-extrabold text-[#152033]">已应用到右侧研报的修改意见</h3>
+              <div className="mt-5 space-y-3">
+                {reportEdits.slice(-4).map((edit, index) => (
+                  <div key={`${edit}-${index}`} className="rounded-lg border border-[#d8e5ff] bg-white px-4 py-3 text-sm font-bold leading-6 text-slate-600">
+                    {edit}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="mt-8 grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-[#e1e8f1] bg-white p-6">
+              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">PLM Voices</div>
+              <h3 className="mt-2 text-xl font-extrabold text-[#152033]">仿真顾客访谈摘要</h3>
+              <div className="mt-5 space-y-3">
+                {interviews.length ? interviews.slice(0, 3).map((item: any, index: number) => (
+                  <div key={`${item?.persona_type || 'persona'}-${index}`} className="rounded-lg bg-[#f8fafc] p-4">
+                    <div className="text-sm font-extrabold text-[#152033]">{compactText(item?.persona_type, `PLM 样本 ${index + 1}`)}</div>
+                    <p className="mt-2 text-xs leading-6 text-slate-600">{compactText(item?.summary, '访谈摘要待整理。')}</p>
+                  </div>
+                )) : (
+                  <p className="rounded-lg bg-[#f8fafc] p-4 text-sm leading-7 text-slate-600">
+                    仿真顾客访谈结果会在研究计划完成后汇总到这里；当前不会用示例顾客替代真实输出。
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[#e1e8f1] bg-white p-6">
+              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Research Questions</div>
+              <h3 className="mt-2 text-xl font-extrabold text-[#152033]">可继续追问的问题</h3>
+              <div className="mt-5 space-y-3">
+                {(researchQuestions.length ? researchQuestions : ['针对某一章节继续下钻', '追问某类 PLM 样本的判断依据', '查看某项结论对应的中间资源']).slice(0, 4).map((question, index) => (
+                  <div key={`${question}-${index}`} className="flex gap-3 rounded-lg bg-[#f8fafc] p-4">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eaf1ff] text-xs font-extrabold text-[#2457d6]">{index + 1}</span>
+                    <span className="text-sm font-bold leading-6 text-slate-600">{String(question)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <aside className="space-y-5">
+          <section className="rounded-lg border border-[#e1e8f1] bg-[#f8fafc] p-5">
+            <div className="mb-4 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">At A Glance</div>
+            {[
+              ['目标用户', targetUser],
+              ['研究模块', `${sections.length || 0} 个`],
+              ['仿真样本', interviews.length ? `${interviews.length} 位` : '待汇总'],
+              ['研报调整', `${reportEdits.length} 条`],
+              ['中间资源', previewUrl ? '已生成' : '未生成'],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between gap-4 border-b border-[#e1e8f1] py-3 last:border-b-0">
+                <span className="text-xs font-extrabold text-slate-500">{label}</span>
+                <span className="text-sm font-extrabold text-[#152033]">{value}</span>
+              </div>
+            ))}
+          </section>
+
+          <section className="rounded-lg border border-[#e1e8f1] bg-white p-5">
+            <div className="mb-4 text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Method</div>
+            <div className="space-y-3 text-sm font-medium leading-7 text-slate-600">
+              <p>调用已有 PLM 仿真顾客池与研究问题。</p>
+              <p>结合需求规格、报告结构与生成资源。</p>
+              <p>输出可下钻、可追问、可导出的 HTML 研报。</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </article>
+  )
+}
 
 function StepOutput({ step, output }: { step: StepName; output: any }) {
   if (step === 'understand') {
     const rows: [string, string][] = ([
-      ['页面类型', output?.product_type],
+      ['研究类型', output?.product_type],
       ['目标用户', output?.target_user],
       ['核心问题', output?.core_problem],
-      ['页面模块', Array.isArray(output?.sections) ? output.sections.join(' · ') : output?.sections],
-      ['视觉风格', output?.style],
+      ['研究模块', Array.isArray(output?.sections) ? output.sections.join(' · ') : output?.sections],
+      ['报告风格', output?.style],
     ] as [string, string][]).filter(([, v]) => v)
 
     return (
-      <div className="space-y-1">
+      <div className="max-h-36 space-y-1 overflow-y-auto rounded-md bg-white/60 pr-1">
         {rows.map(([k, v]) => (
-          <div key={k} className="text-xs flex gap-2">
-            <span className="text-zinc-400 w-16 shrink-0">{k}</span>
-            <span className="text-zinc-700">{v}</span>
+          <div key={k} className="flex gap-2 text-xs">
+            <span className="w-16 shrink-0 text-slate-400">{k}</span>
+            <span className="text-slate-700">{v}</span>
           </div>
         ))}
       </div>
@@ -536,16 +738,15 @@ function StepOutput({ step, output }: { step: StepName; output: any }) {
   if (step === 'architect') {
     const sections = output?.sections || []
     return (
-      <div className="space-y-1">
-        <div className="text-xs text-zinc-500">布局：{output?.layout}，{sections.length} 个区块</div>
+      <div className="max-h-36 space-y-1 overflow-y-auto rounded-md bg-white/60 pr-1">
+        <div className="text-xs text-slate-500">结构：{output?.layout}，{sections.length} 个章节</div>
         {sections.slice(0, 5).map((s: any) => (
-          <div key={s.id} className="text-xs text-zinc-600 flex gap-2">
-            <span className="text-zinc-400">{s.position}</span>
+          <div key={s.id} className="flex gap-2 text-xs text-slate-600">
+            <span className="text-slate-400">{s.position}</span>
             <span>{s.name}</span>
-            <span className="text-zinc-300 ml-auto">{s.component_type}</span>
+            <span className="ml-auto text-slate-300">{s.component_type}</span>
           </div>
         ))}
-        {sections.length > 5 && <div className="text-xs text-zinc-400">...还有 {sections.length - 5} 个</div>}
       </div>
     )
   }
@@ -553,11 +754,11 @@ function StepOutput({ step, output }: { step: StepName; output: any }) {
   if (step === 'generate') {
     const files: string[] = output?.files || []
     return (
-      <div>
-        <div className="text-xs text-zinc-500 mb-1">已生成 {output?.file_count || 0} 个文件</div>
-        <div className="space-y-0.5 max-h-32 overflow-y-auto">
+      <div className="max-h-36 overflow-y-auto rounded-md bg-white/60 pr-1">
+        <div className="mb-1 text-xs text-slate-500">已生成 {output?.file_count || 0} 个研报资源</div>
+        <div className="max-h-32 space-y-0.5 overflow-y-auto">
           {files.map((f: string) => (
-            <div key={f} className="text-xs text-zinc-500 font-mono truncate">{f}</div>
+            <div key={f} className="truncate font-mono text-xs text-slate-500">{f}</div>
           ))}
         </div>
       </div>
@@ -565,7 +766,7 @@ function StepOutput({ step, output }: { step: StepName; output: any }) {
   }
 
   if (step === 'sandbox') {
-    return <div className="text-xs text-blue-500 font-mono">{output?.preview_url || '准备中...'}</div>
+    return <div className="font-mono text-xs text-[#3f73ff]">{output?.preview_url || '准备中...'}</div>
   }
 
   return null

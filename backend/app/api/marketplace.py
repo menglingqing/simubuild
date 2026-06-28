@@ -200,7 +200,7 @@ async def publish_template(req: PublishRequest, db: AsyncSession = Depends(get_d
         "status": "published",
         "item_id": item_id,
         "review_status": "pending_review",
-        "message": "模板已提交审核，审核通过后将出现在广场中",
+        "message": "模板已提交审核，审核通过后将出现在能力市场中",
     }
 
 

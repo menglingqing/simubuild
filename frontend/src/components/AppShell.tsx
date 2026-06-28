@@ -3,9 +3,8 @@ import type { ReactNode } from 'react'
 
 const NAV_ITEMS = [
   { href: '/', label: '工作台', icon: 'home', match: '/' },
-  { href: '/marketplace', label: '探索技能', icon: 'compass', badge: 'NEW', match: '/marketplace' },
+  { href: '/marketplace', label: '能力市场', icon: 'compass', badge: 'NEW', match: '/marketplace' },
   { href: '/projects', label: '我的项目', icon: 'folder', match: '/projects' },
-  { href: '/marketplace', label: '广场', icon: 'grid', match: '/marketplace' },
   { href: '#', label: '知识库', icon: 'book', match: null },
   { href: '#', label: '设置', icon: 'gear', match: null },
 ]
@@ -79,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Topbar */}
         <header className="flex items-center justify-between h-14 px-6 border-b border-[#e3eaf7] bg-white/80 backdrop-blur-xl">
           <div className="font-bold text-sm text-slate-700">
-            {pathname === '/' ? '工作台' : pathname === '/projects' ? '我的项目' : pathname.startsWith('/marketplace') ? '广场' : ''}
+            {pathname === '/' ? '工作台' : pathname === '/projects' ? '我的项目' : pathname.startsWith('/marketplace') ? '能力市场' : ''}
           </div>
           <div className="flex items-center gap-5">
             <div className="relative w-6 h-6 text-slate-400">

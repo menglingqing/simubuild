@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SimuBuild Workbench UI V2</title>
+  <style>
+    :root {
+      --ink: #1f2a44;
+      --muted: #60708a;
+      --quiet: #99a6ba;
+      --line: #dfe7f3;
+      --panel: rgba(255,255,255,.82);
+      --paper: #f7faff;
+      --blue: #3977ff;
+      --blue-soft: #eaf2ff;
+      --green: #18b883;
+      --purple: #8f7cff;
+      --orange: #ff8a3d;
+      --shadow: 0 22px 70px rgba(72, 103, 154, .16);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #dfe6f1;
+      color: var(--ink);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      letter-spacing: 0;
+    }
+
+    .frame {
+      width: 1440px;
+      height: 900px;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      background:
+        radial-gradient(circle at 64% 18%, rgba(137, 165, 255, .20), transparent 25%),
+        radial-gradient(circle at 38% 42%, rgba(24, 184, 131, .09), transparent 26%),
+        linear-gradient(180deg, #f7faff 0%, #f4f8ff 48%, #fbfcff 100%);
+      border: 1px solid rgba(31,42,68,.08);
+    }
+
+    .sidebar {
+      background: rgba(255,255,255,.78);
+      border-right: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      padding: 24px 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 34px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: linear-gradient(135deg, #6b57ff 0%, #6aa9ff 100%);
+      box-shadow: 0 12px 28px rgba(100, 103, 255, .24);
+    }
+
+    .brand strong { display: block; font-size: 20px; line-height: 1; }
+    .brand span { display: block; margin-top: 8px; font-size: 13px; color: var(--quiet); }
+
+    .nav { display: grid; gap: 8px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-height: 52px;
+      padding: 0 14px;
+      border-radius: 13px;
+      color: #34425b;
+      font-weight: 760;
+      font-size: 15px;
+    }
+
+    .nav-item.active {
+      color: var(--blue);
+      background: linear-gradient(90deg, #eaf2ff 0%, #f4f8ff 100%);
+      box-shadow: inset 0 0 0 1px rgba(57,119,255,.08);
+    }
+
+    .nav svg { width: 22px; height: 22px; stroke-width: 2.1; }
+    .badge {
+      margin-left: auto;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #fff0f2;
+      color: #ff4b67;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .sidebar-card {
+      margin-top: auto;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(255,255,255,.92), rgba(238,244,255,.92));
+    }
+    .sidebar-card strong { display: block; font-size: 18px; margin-bottom: 8px; }
+    .sidebar-card span { color: var(--quiet); font-size: 13px; }
+
+    .app {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      height: 64px;
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 26px;
+      background: rgba(255,255,255,.68);
+      border-bottom: 1px solid var(--line);
+      backdrop-filter: blur(16px);
+    }
+
+    .topbar-title { font-size: 15px; font-weight: 800; }
+    .top-actions { display: flex; align-items: center; gap: 18px; }
+    .bell { position: relative; color: #75839a; }
+    .bell::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ff3e55;
+      border: 2px solid #fff;
+    }
+    .avatar {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #eaf2ff;
+      color: #2457d6;
+      font-weight: 900;
+    }
+
+    .content {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(680px, 1fr) 350px;
+      gap: 32px;
+      padding: 34px 24px 34px 32px;
+    }
+
+    .main {
+      position: relative;
+      min-width: 0;
+      padding: 58px 0 0 34px;
+    }
+
+    .hero-art {
+      position: absolute;
+      top: 38px;
+      right: 22px;
+      width: 390px;
+      height: 250px;
+      pointer-events: none;
+      opacity: .88;
+    }
+
+    .hero-art .shape-a,
+    .hero-art .shape-b,
+    .hero-art .shape-c {
+      position: absolute;
+      bottom: 18px;
+      width: 88px;
+      border-radius: 12px 12px 4px 4px;
+      background: linear-gradient(180deg, rgba(184,200,255,.75), rgba(226,235,255,.48));
+      transform: skewY(24deg);
+    }
+    .hero-art .shape-a { height: 130px; left: 92px; opacity: .55; }
+    .hero-art .shape-b { height: 164px; left: 172px; opacity: .72; }
+    .hero-art .shape-c { height: 210px; left: 258px; background: linear-gradient(180deg, rgba(134,158,255,.72), rgba(199,213,255,.48)); }
+    .spark {
+      position: absolute;
+      width: 64px;
+      height: 64px;
+      right: 36px;
+      top: 56px;
+      background: linear-gradient(135deg, #a06dff, #8f7cff);
+      clip-path: polygon(50% 0%, 61% 36%, 100% 50%, 61% 64%, 50% 100%, 39% 64%, 0% 50%, 39% 36%);
+      filter: drop-shadow(0 14px 20px rgba(137, 99, 255, .24));
+    }
+    .dot { position: absolute; border-radius: 50%; }
+    .dot.one { width: 13px; height: 13px; left: 122px; top: 68px; background: #a58cff; }
+    .dot.two { width: 12px; height: 12px; right: 96px; top: 76px; background: #78a8ff; }
+    .dot.blur { width: 20px; height: 20px; left: 214px; top: 108px; background: #9b77ff; filter: blur(8px); opacity: .55; }
+
+    .headline {
+      position: relative;
+      z-index: 1;
+      max-width: 600px;
+      margin-bottom: 32px;
+    }
+    .headline h1 {
+      margin: 0 0 18px;
+      font-size: 36px;
+      line-height: 1.14;
+      font-weight: 900;
+      color: #243049;
+    }
+    .headline p {
+      margin: 0;
+      color: #52627c;
+      font-size: 17px;
+      font-weight: 650;
+    }
+
+    .prompt-card {
+      position: relative;
+      z-index: 2;
+      max-width: 815px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: rgba(255,255,255,.88);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(20px);
+    }
+
+    .prompt-card h2 {
+      margin: 0 0 16px;
+      color: #2b3751;
+      font-size: 18px;
+      font-weight: 850;
+    }
+
+    .prompt-box {
+      height: 128px;
+      padding: 18px;
+      border: 1px solid #d6e0ee;
+      border-radius: 12px;
+      background: #fff;
+      color: #c1cad9;
+      font-size: 16px;
+      line-height: 1.6;
+      font-weight: 650;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .control-btn {
+      height: 42px;
+      padding: 0 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      border: 0;
+      border-radius: 12px;
+      background: #f4f7fc;
+      color: #3a4963;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .control-btn svg { width: 18px; height: 18px; }
+    .generate {
+      margin-left: auto;
+      background: linear-gradient(135deg, #8eabff, #9aafff);
+      color: #fff;
+      box-shadow: 0 12px 24px rgba(96, 124, 236, .22);
+    }
+
+    .quick {
+      margin-top: 46px;
+      max-width: 850px;
+    }
+    .quick h2 {
+      margin: 0 0 16px;
+      color: #33415c;
+      font-size: 18px;
+      font-weight: 850;
+    }
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .quick-card {
+      min-height: 132px;
+      padding: 22px 20px;
+      display: grid;
+      grid-template-columns: 54px 1fr 18px;
+      gap: 16px;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255,255,255,.76);
+      box-shadow: 0 14px 40px rgba(72, 103, 154, .08);
+    }
+    .quick-icon {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+    }
+    .quick-card strong { display: block; margin-bottom: 6px; font-size: 17px; }
+    .quick-card p { margin: 0; color: #8a98ad; font-size: 13px; line-height: 1.55; font-weight: 650; }
+    .arrow { color: #c4cedd; font-size: 28px; }
+
+    .flow {
+      align-self: start;
+      min-height: 650px;
+      padding: 28px 26px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255,255,255,.76);
+      box-shadow: 0 28px 72px rgba(74, 105, 157, .14);
+      backdrop-filter: blur(20px);
+    }
+    .flow-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+    .flow-title {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      font-size: 21px;
+      font-weight: 900;
+      color: #2a3650;
+    }
+    .pulse {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #eef5ff;
+      color: var(--blue);
+    }
+    .live {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--green);
+      font-size: 14px;
+      font-weight: 850;
+    }
+    .live::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+
+    .timeline {
+      position: relative;
+      display: grid;
+      gap: 20px;
+      padding: 4px 4px 0 4px;
+    }
+    .event {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 14px;
+      align-items: start;
+      padding: 16px 14px;
+      border-radius: 15px;
+      background: rgba(250,252,255,.84);
+    }
+    .time {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #2f6fff;
+      font-weight: 900;
+      font-size: 15px;
+    }
+    .time::before {
+      content: "";
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #3b73ff;
+      box-shadow: 0 0 0 6px #eaf2ff;
+    }
+    .event p {
+      margin: 0;
+      color: #34415d;
+      font-size: 15px;
+      line-height: 1.55;
+      font-weight: 740;
+    }
+    .pager {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 26px;
+    }
+    .pager span {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #cad5e7;
+    }
+    .pager span.active {
+      width: 22px;
+      background: #3977ff;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L4 13h8l-1 9 9-12h-8l1-8z"/>
+          </svg>
+        </div>
+        <div><strong>SimuBuild</strong><span>AI Application Factory</span></div>
+      </div>
+
+      <nav class="nav">
+        <div class="nav-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
+          工作台
+        </div>
+        <div class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z"/></svg>
+          探索技能 <span class="badge">NEW</span>
+        </div>
+        <div class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          我的项目
+        </div>
+        <div class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          广场
+        </div>
+        <div class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 4h13a1 1 0 0 1 1 1v16H7a2 2 0 0 1-2-2z"/><path d="M7 4v15"/></svg>
+          知识库
+        </div>
+        <div class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.4 1a7.4 7.4 0 0 0-1.7-1L14.5 3h-5L9.1 6a7.4 7.4 0 0 0-1.7 1L5 6 3 9.5 5 11a7 7 0 0 0 0 2l-2 1.5L5 18l2.4-1a7.4 7.4 0 0 0 1.7 1l.4 3h5l.4-3a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.5-2-1.5a7 7 0 0 0 .1-1z"/></svg>
+          设置
+        </div>
+      </nav>
+
+      <div class="sidebar-card">
+        <strong>SimuBuild</strong>
+        <span>AI Application Factory</span>
+      </div>
+    </aside>
+
+    <main class="app">
+      <header class="topbar">
+        <div class="topbar-title">工作台</div>
+        <div class="top-actions">
+          <div class="bell">
+            <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+              <path d="M13.7 21a2 2 0 0 1-3.4 0"/>
+            </svg>
+          </div>
+          <div class="avatar">A</div>
+        </div>
+      </header>
+
+      <section class="content">
+        <div class="main">
+          <div class="hero-art">
+            <div class="shape-a"></div>
+            <div class="shape-b"></div>
+            <div class="shape-c"></div>
+            <div class="spark"></div>
+            <div class="dot one"></div>
+            <div class="dot two"></div>
+            <div class="dot blur"></div>
+          </div>
+
+          <div class="headline">
+            <h1>欢迎回来，Admin</h1>
+            <p>用一句话生成你的 AI 决策页面</p>
+          </div>
+
+          <div class="prompt-card">
+            <h2>一句话生成 AI 页面</h2>
+            <div class="prompt-box">例如：帮我做一个服装品牌的仿真顾客决策看板，左边商品池，右边顾客原声</div>
+            <div class="controls">
+              <button class="control-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 20V10"/></svg>
+                示例模板
+              </button>
+              <button class="control-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 17v3h14v-3"/></svg>
+                选择数据源
+              </button>
+              <button class="control-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h13a1 1 0 0 1 1 1v16H7a2 2 0 0 1-2-2z"/><path d="M7 4v15"/></svg>
+                知识库
+              </button>
+              <button class="control-btn generate">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>
+                生成页面
+              </button>
+            </div>
+          </div>
+
+          <div class="quick">
+            <h2>快速开始</h2>
+            <div class="quick-grid">
+              <div class="quick-card">
+                <div class="quick-icon" style="background:#fff0e8;color:#ff7b2f;">
+                  <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+                </div>
+                <div><strong>爆款决策看板</strong><p>帮我做一个服装品牌爆款基因分析...</p></div>
+                <div class="arrow">›</div>
+              </div>
+              <div class="quick-card">
+                <div class="quick-icon" style="background:#f3edff;color:#9565ff;">
+                  <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 20V10"/><path d="M12 20V4"/><path d="M18 20v-7"/></svg>
+                </div>
+                <div><strong>库存分析报表</strong><p>帮我做一个库存周转分析报表。顶...</p></div>
+                <div class="arrow">›</div>
+              </div>
+              <div class="quick-card">
+                <div class="quick-icon" style="background:#eafbf3;color:#20bd79;">
+                  <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.7"/></svg>
+                </div>
+                <div><strong>顾客洞察面板</strong><p>帮我做一个仿真顾客洞察面板。顶...</p></div>
+                <div class="arrow">›</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="flow">
+          <div class="flow-head">
+            <div class="flow-title">
+              <span class="pulse">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4l2-7 4 14 2-7h4"/></svg>
+              </span>
+              数据回流
+            </div>
+            <span class="live">实时更新</span>
+          </div>
+
+          <div class="timeline">
+            <div class="event"><div class="time">19:09</div><p>会员触达：晚间邀约打开率 41%，复购窗口信号增强</p></div>
+            <div class="event"><div class="time">19:12</div><p>北区A1店：半裙连带成交 +1，套装信号增强</p></div>
+            <div class="event"><div class="time">19:12</div><p>北区A1店：织褶M柱实冷%，基款信号增强</p></div>
+            <div class="event"><div class="time">19:23</div><p>直播间：爆款连衣裙点击率 +12%，热度上升</p></div>
+            <div class="event"><div class="time">19:20</div><p>北区A2店：新客占比 28%，拉新良好</p></div>
+            <div class="event"><div class="time">19:27</div><p>南区B3店：退货率异常波动，建议效率关注</p></div>
+          </div>
+          <div class="pager"><span class="active"></span><span></span><span></span></div>
+        </aside>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -50,7 +50,7 @@ export function PromptInput({ initialValue = '' }: { initialValue?: string }) {
                      hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed
                      transition-all"
         >
-          {loading ? '创建中...' : '生成页面'}
+          {loading ? '创建中...' : '定制研报'}
         </button>
       </div>
     </form>

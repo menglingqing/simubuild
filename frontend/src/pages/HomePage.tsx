@@ -4,15 +4,30 @@ import { createProject, listProjects, deleteProject, listDataSources, uploadData
 import { useEffect } from 'react'
 
 const QUICK_STARTS = [
-  { bg: '#fff0e6', color: '#ff7a1a', title: '爆款决策看板',
-    prompt: '帮我做一个服装品牌爆款基因分析看板。左侧商品池，中间基因链路，右侧仿真顾客原声，风格参考金融交易看板',
-    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg> },
-  { bg: '#f2e9ff', color: '#9b4dff', title: '库存分析报表',
-    prompt: '帮我做一个库存周转分析报表。顶部核心指标卡片，中间品类明细表格，底部库存预警列表',
-    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> },
-  { bg: '#e8fff2', color: '#14c878', title: '顾客洞察面板',
-    prompt: '帮我做一个仿真顾客洞察面板。顶部筛选条件，左侧顾客标签分布，中间顾客原声流，右侧洞察建议',
-    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg> },
+  {
+    accent: '#0b7d70',
+    title: '新品机会研究',
+    question: '下一季该推什么款、价格带和卖点？',
+    output: '机会判断 · PLM 访谈 · 商品企划建议',
+    prompt: '研究 2026 夏季轻熟通勤女装新品机会：判断消费者是否接受轻机能面料、短外套套装和 399-699 元价格带。请调用仿真顾客池，输出一份可下钻的 HTML 研报，包含执行摘要、研究方法、PLM 样本、关键洞察、产品设计方向、营销表达建议、风险与证据来源。',
+    tags: ['企划', '趋势', '价格带'],
+  },
+  {
+    accent: '#3f73ff',
+    title: '卖点表达验证',
+    question: '同一件商品，怎么说才更容易被理解和购买？',
+    output: '标题测试 · 内容平台语气 · 购买阻力',
+    prompt: '研究一组轻熟通勤女装商品的卖点表达：比较“显瘦通勤”“轻机能好打理”“高级感套装”三种表达在不同 PLM 人群中的理解、信任和购买阻力。请输出可交互 HTML 研报，包含仿真访谈原声、表达优先级、平台文案建议和风险提示。',
+    tags: ['文案', '小红书', '转化'],
+  },
+  {
+    accent: '#c17b12',
+    title: '趋势接受度研究',
+    question: '流行趋势是真需求，还是只适合种草？',
+    output: '趋势假设 · 场景匹配 · 接受度分层',
+    prompt: '研究轻熟通勤女性对 2026 夏季女装趋势的接受度：重点分析轻户外、低饱和色、短外套套装、垂感阔腿裤和防晒通勤场景。请用 PLM 仿真顾客池完成访谈，输出可下钻 HTML 研报，区分可立即企划、需要教育和不建议跟进的趋势。',
+    tags: ['趋势', '场景', 'PLM'],
+  },
 ]
 
 const STREAM_ITEMS = [
@@ -125,16 +140,16 @@ export function HomePage() {
           </svg>
 
           <h1 className="text-[30px] font-bold tracking-[-0.04em] text-slate-800">欢迎回来，Admin 👋</h1>
-          <p className="mt-3.5 text-[17px] text-[#405074]">用一句话生成你的 AI 决策页面</p>
+          <p className="mt-3.5 text-[17px] text-[#405074]">用一句话定制你的 PLM 服装调研研报</p>
 
           {/* Prompt Card */}
           <div className="relative max-w-[860px] mt-9 p-[18px_22px_22px] border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
-            <h2 className="mb-3.5 text-base font-semibold text-slate-700">一句话生成 AI 页面</h2>
+            <h2 className="mb-3.5 text-base font-semibold text-slate-700">一句话定制研报</h2>
             <textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleGenerate() } }}
-              placeholder="例如：帮我做一个服装品牌的仿真顾客决策看板，左边商品池，右边顾客原声"
+              placeholder="例如：研究 2026 夏季轻熟通勤女装新品机会，重点判断价格带、款式方向和小红书卖点表达"
               rows={4}
               className="w-full resize-none p-[18px] border border-[#dce5f4] rounded-lg outline-none bg-white/70 text-[#354263] text-[15px] font-inherit placeholder:text-slate-300 focus:border-blue-300 transition-colors"
             />
@@ -159,7 +174,7 @@ export function HomePage() {
                 disabled={loading || prompt.trim().length < 5}
                 className="ml-auto inline-flex items-center gap-2 h-[42px] px-[18px] rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_12px_24px_rgba(17,92,255,0.25)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
-                {loading ? '创建中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg> 生成页面</>}
+                {loading ? '创建中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg> 定制研报</>}
               </button>
             </div>
           </div>
@@ -167,17 +182,42 @@ export function HomePage() {
 
         {/* Quick Start */}
         <section className="mt-9">
-          <h2 className="mb-3.5 text-base font-semibold text-slate-700">快速开始</h2>
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <div className="mb-2 text-xs font-extrabold uppercase tracking-[0.14em] text-[#0b7d70]">First-principles briefs</div>
+              <h2 className="text-xl font-extrabold tracking-[-0.02em] text-slate-800">快速开始</h2>
+            </div>
+            <p className="max-w-md text-right text-xs leading-5 text-slate-500">
+              不是选择页面模板，而是选择一个高频服装调研问题，自动补齐研究目标、PLM 样本、方法和研报结构。
+            </p>
+          </div>
+
           <div className="grid grid-cols-3 gap-3.5">
             {QUICK_STARTS.map(qs => (
               <button
                 key={qs.title}
                 onClick={() => handleQuickStart(qs.prompt)}
-                className="grid grid-cols-[56px_1fr_18px] gap-3.5 items-center min-h-[136px] p-[22px_18px] border border-[#e3eaf7] rounded-[10px] bg-white/80 text-left hover:shadow-md transition-shadow"
+                className="group flex min-h-[248px] flex-col rounded-[10px] border border-[#e3eaf7] bg-white/85 p-5 text-left transition-all hover:-translate-y-0.5 hover:border-[#b9ccff] hover:shadow-[0_18px_40px_rgba(53,88,153,0.12)]"
               >
-                <div className="grid place-items-center w-14 h-14 rounded-full" style={{ background: qs.bg, color: qs.color }}>{qs.svg}</div>
-                <div><h3 className="mb-1.5 text-[17px] font-semibold text-slate-800">{qs.title}</h3><p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{qs.prompt.slice(0, 50)}...</p></div>
-                <svg className="w-5 h-5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <div className="mb-5 flex items-center justify-between">
+                  <span className="rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: qs.accent }}>
+                    Research brief
+                  </span>
+                  <svg className="h-5 w-5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-[#2457d6]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </div>
+                <h3 className="mb-3 text-[18px] font-extrabold text-slate-800">{qs.title}</h3>
+                <p className="min-h-[52px] text-sm font-bold leading-6 text-[#31405f]">{qs.question}</p>
+                <div className="mt-4 rounded-lg bg-[#f8fafc] px-3 py-3">
+                  <div className="mb-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400">Output</div>
+                  <p className="text-xs font-bold leading-5 text-slate-600">{qs.output}</p>
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2 pt-5">
+                  {qs.tags.map(tag => (
+                    <span key={tag} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               </button>
             ))}
           </div>
