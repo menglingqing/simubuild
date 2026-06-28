@@ -469,6 +469,17 @@ function sectionNames(requirementSpec: any, reportBlueprint: any) {
     .map(String)
 }
 
+function blueprintSections(reportBlueprint: any) {
+  return asArray(reportBlueprint?.sections)
+    .map((section: any, index: number) => ({
+      id: section?.id || `section_${index + 1}`,
+      name: compactText(section?.name, `研究章节 ${index + 1}`),
+      description: compactText(section?.description, '该章节由研究结构生成，等待进一步归纳。'),
+      type: compactText(section?.component_type, 'analysis'),
+      dataBinding: compactText(section?.data_binding, 'PLM 访谈与研究资料'),
+    }))
+}
+
 function extractReportTitleEdit(feedback: string) {
   const normalized = feedback.trim()
   const match = normalized.match(/(?:改成|改为|修改为|改名为)\s*[「《“"]?([^」》”"。，,]+)[」》”"]?/)
@@ -492,6 +503,9 @@ function ReportPreview({
   titleOverride?: string | null
   reportEdits: string[]
 }) {
+  const [activeSection, setActiveSection] = useState('executive-summary')
+  const [openEvidence, setOpenEvidence] = useState('evidence-method')
+
   if (!ready) {
     return (
       <section className="flex min-h-[calc(100vh-112px)] items-center justify-center rounded-lg border border-[#dfe6ef] bg-white px-10 shadow-[0_18px_48px_rgba(39,58,92,0.08)]">
@@ -526,6 +540,7 @@ function ReportPreview({
   }
 
   const sections = sectionNames(requirementSpec, reportBlueprint)
+  const structuredSections = blueprintSections(reportBlueprint)
   const interviews = asArray(requirementSpec?.customer_insights?.interviews)
   const researchQuestions = asArray(requirementSpec?.research_questions || requirementSpec?.customer_insights?.research_questions)
   const personaPools = asArray(requirementSpec?.persona_pools)
@@ -534,23 +549,63 @@ function ReportPreview({
   const title = compactText(titleOverride || reportBlueprint?.title || requirementSpec?.product_type, '交互式研究报告')
   const coreProblem = compactText(requirementSpec?.core_problem, '已完成研究流程，正在沉淀为可下钻、可追问、可导出的 HTML 研报。')
   const targetUser = compactText(requirementSpec?.target_user)
-  const summaryCards = [
+  const dataEntities = asArray(requirementSpec?.data_entities)
+  const keyInteractions = asArray(requirementSpec?.key_interactions)
+  const reportSections = [
     {
-      no: '01',
+      id: 'executive-summary',
+      nav: '结论',
+      eyebrow: 'Executive Summary',
+      title: '先回答：这项研究要帮助团队判断什么',
+      thesis: coreProblem,
+    },
+    {
+      id: 'research-design',
+      nav: '方法',
+      eyebrow: 'Research Design',
+      title: '研究设计：从业务问题到 PLM 访谈任务',
+      thesis: `目标使用者是${targetUser}。系统将研究问题拆解为可访谈、可验证、可追问的结构化任务。`,
+    },
+    {
+      id: 'plm-panel',
+      nav: '样本',
+      eyebrow: 'Synthetic Consumer Panel',
+      title: 'PLM 样本：用已订阅顾客池生成可追问消费者视角',
+      thesis: interviews.length
+        ? `本次已完成 ${interviews.length} 位 PLM 仿真顾客访谈，下面保留样本摘要和可展开原声。`
+        : '仿真顾客访谈结果会在研究计划完成后汇总到这里；不会用示例顾客替代真实输出。',
+    },
+    ...structuredSections.slice(0, 5).map((section, index) => ({
+      id: section.id,
+      nav: `洞察${index + 1}`,
+      eyebrow: 'Insight Chapter',
+      title: section.name,
+      thesis: section.description,
+    })),
+    {
+      id: 'evidence-map',
+      nav: '证据',
+      eyebrow: 'Evidence Map',
+      title: '证据地图：中间资源不是最终报告，而是可下钻依据',
+      thesis: '生成的 HTML 资源、章节结构和 PLM 原声共同构成本研报的证据层。用户可以在这里进入中间资源继续核查。',
+    },
+  ]
+  const active = reportSections.find(section => section.id === activeSection) || reportSections[0]
+  const evidenceItems = [
+    {
+      id: 'evidence-method',
+      title: '研究方法与配置',
+      body: `${simuPlan?.name ? `${simuPlan.name}，并发 ${simuPlan.concurrency || '-'} PLM。` : '未配置 Simu Plan。'}${personaPools.length ? `调用顾客池：${personaPools.map((pool: any) => pool.name).join('、')}。` : ''}`,
+    },
+    {
+      id: 'evidence-questions',
       title: '研究问题',
-      body: coreProblem,
+      body: researchQuestions.length ? researchQuestions.join(' / ') : '研究问题待结构化输出。',
     },
     {
-      no: '02',
-      title: '目标用户',
-      body: targetUser,
-    },
-    {
-      no: '03',
-      title: '研报结构',
-      body: sections.length
-        ? `已规划 ${sections.length} 个模块：${sections.slice(0, 3).join('、')}${sections.length > 3 ? '等。' : '。'}`
-        : '报告结构已完成，等待结构化章节数据接入。'
+      id: 'evidence-assets',
+      title: '生成资源',
+      body: files.length ? files.slice(0, 8).join('、') : '暂无生成资源清单。',
     },
   ]
 
@@ -558,12 +613,12 @@ function ReportPreview({
     <article className="overflow-hidden rounded-lg border border-[#dfe6ef] bg-white shadow-[0_18px_48px_rgba(39,58,92,0.08)]">
       <header className="border-b border-[#e5ebf3] px-10 py-11">
         <div className="mb-8 flex items-center justify-between gap-4">
-          <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#0b7d70]">Interactive Research Report</div>
-          <div className="rounded-full bg-[#f1f5f9] px-4 py-1 text-xs font-extrabold text-slate-500">Draft v0.8 · 2026.06</div>
+          <div className="text-xs font-extrabold uppercase tracking-[0.22em] text-[#0b7d70]">Structured Interactive Research Report</div>
+          <div className="rounded-full bg-[#f1f5f9] px-4 py-1 text-xs font-extrabold text-slate-500">Draft v0.9 · 2026.06</div>
         </div>
         <h2 className="max-w-5xl text-4xl font-extrabold leading-tight tracking-tight text-[#152033]">{title}</h2>
         <p className="mt-5 max-w-5xl text-base font-medium leading-8 text-slate-600">
-          基于 PLM 仿真顾客池、研究计划、报告结构与已生成资源，整理为可交互 HTML 研报。中间资源仅作为证据与下钻入口，最终阅读以本研报为主。
+          这不是固定模板页，而是由研究计划、PLM 访谈、章节结构和证据资源共同生成的结构化研报。HTML 版本在传统研究报告基础上增加目录跳转、章节切换、证据展开和原声下钻。
         </p>
         {(simuPlan?.name || personaPools.length > 0) && (
           <div className="mt-6 flex flex-wrap gap-2">
@@ -581,74 +636,140 @@ function ReportPreview({
         )}
       </header>
 
-      <div className="grid gap-8 px-10 py-9 lg:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="grid gap-8 px-10 py-9 lg:grid-cols-[220px_minmax(0,1fr)_310px]">
+        <nav className="hidden lg:block">
+          <div className="sticky top-6 rounded-lg border border-[#e1e8f1] bg-[#f8fafc] p-3">
+            <div className="mb-3 px-2 text-[11px] font-extrabold uppercase tracking-[0.16em] text-slate-400">Report Index</div>
+            <div className="space-y-1">
+              {reportSections.map((section, index) => (
+                <button
+                  key={section.id}
+                  onClick={() => setActiveSection(section.id)}
+                  className={`grid w-full grid-cols-[28px_1fr] items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-extrabold transition-colors ${
+                    activeSection === section.id ? 'bg-[#eaf1ff] text-[#2457d6]' : 'text-slate-500 hover:bg-white'
+                  }`}
+                >
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  <span>{section.nav}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </nav>
+
         <main className="min-w-0">
-          <section>
-            <div className="mb-5 flex items-center justify-between gap-4">
+          <section className="rounded-lg border border-[#e1e8f1] bg-white p-7">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Executive Summary</div>
-                <h3 className="mt-2 text-2xl font-extrabold text-[#152033]">本次研报已沉淀的核心内容</h3>
+                <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#0b7d70]">{active.eyebrow}</div>
+                <h3 className="mt-3 text-3xl font-extrabold leading-tight tracking-tight text-[#152033]">{active.title}</h3>
               </div>
               {previewUrl && (
                 <a
                   href={previewUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-[#d8e1ee] bg-white px-4 text-xs font-extrabold text-slate-700 hover:border-[#3f73ff] hover:text-[#2457d6]"
+                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg border border-[#d8e1ee] bg-white px-4 text-xs font-extrabold text-slate-700 hover:border-[#3f73ff] hover:text-[#2457d6]"
                 >
                   查看中间资源
                 </a>
               )}
             </div>
+            <p className="border-l-4 border-[#0b7d70] pl-5 text-lg font-bold leading-9 text-[#31405f]">{active.thesis}</p>
 
-            <div className="grid gap-4 md:grid-cols-3">
-              {summaryCards.map(card => (
-                <div key={card.no} className="rounded-lg border border-[#e1e8f1] bg-white p-5">
-                  <div className="mb-5 text-3xl font-black text-[#3f73ff]">{card.no}</div>
-                  <h4 className="mb-3 text-base font-extrabold leading-6 text-[#152033]">{card.title}</h4>
-                  <p className="text-sm font-medium leading-7 text-slate-600">{card.body}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="mt-8 rounded-lg border border-[#e1e8f1] bg-white p-6">
-            <div className="mb-5 flex items-center justify-between gap-4">
-              <div>
-                <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Exhibit 1</div>
-                <h3 className="mt-2 text-xl font-extrabold text-[#152033]">研报资产与章节结构</h3>
+            {activeSection === 'executive-summary' && (
+              <div className="mt-7 grid gap-4 md:grid-cols-3">
+                {[
+                  ['研究目标', coreProblem],
+                  ['目标对象', targetUser],
+                  ['结构化章节', sections.length ? sections.slice(0, 4).join('、') : '待生成'],
+                ].map(([label, body]) => (
+                  <article key={label} className="rounded-lg border border-[#e1e8f1] bg-[#fbfdff] p-5">
+                    <div className="mb-3 text-xs font-extrabold uppercase tracking-[0.14em] text-slate-400">{label}</div>
+                    <p className="text-sm font-bold leading-7 text-slate-700">{body}</p>
+                  </article>
+                ))}
               </div>
-              <span className="rounded-full bg-[#edf4ff] px-3 py-1 text-xs font-extrabold text-[#2457d6]">
-                {interviews.length ? `样本 n=${interviews.length} PLM` : '样本待汇总'}
-              </span>
-            </div>
+            )}
 
-            <div className="grid gap-4 md:grid-cols-3">
-              {[
-                ['研究模块', sections.length],
-                ['仿真访谈', interviews.length],
-                ['研报资源', files.length || generatedOutput?.file_count || 0],
-              ].map(([label, value]) => (
-                <div key={String(label)} className="rounded-lg bg-[#f8fafc] p-4">
-                  <div className="text-xs font-bold text-slate-400">{label}</div>
-                  <div className="mt-2 text-2xl font-black text-[#152033]">{value}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 space-y-3">
-              {(sections.length ? sections : ['研究计划', '报告结构', '研报生成']).slice(0, 5).map((name, index) => (
-                <div key={`${name}-${index}`} className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4">
-                  <span className="text-xs font-extrabold text-slate-500">{name}</span>
-                  <div className="h-3 overflow-hidden rounded-full bg-[#edf2f7]">
-                    <div
-                      className="h-full rounded-full bg-[#0b7d70]"
-                      style={{ width: `${Math.max(32, 92 - index * 12)}%` }}
-                    />
+            {activeSection === 'research-design' && (
+              <div className="mt-7 grid gap-5 md:grid-cols-2">
+                <article className="rounded-lg bg-[#f8fafc] p-5">
+                  <h4 className="mb-4 text-sm font-extrabold text-[#152033]">核心研究问题</h4>
+                  <div className="space-y-3">
+                    {(researchQuestions.length ? researchQuestions : [coreProblem]).map((question, index) => (
+                      <div key={`${question}-${index}`} className="flex gap-3 text-sm font-bold leading-6 text-slate-600">
+                        <span className="text-[#3f73ff]">{index + 1}.</span>
+                        <span>{String(question)}</span>
+                      </div>
+                    ))}
                   </div>
-                </div>
-              ))}
-            </div>
+                </article>
+                <article className="rounded-lg bg-[#f8fafc] p-5">
+                  <h4 className="mb-4 text-sm font-extrabold text-[#152033]">研究输入</h4>
+                  <div className="space-y-3 text-sm font-bold leading-6 text-slate-600">
+                    <p>数据对象：{dataEntities.length ? dataEntities.join('、') : 'PLM 访谈、趋势资料、商品资料'}</p>
+                    <p>关键交互：{keyInteractions.length ? keyInteractions.join('、') : '追问、下钻、查看证据、导出'}</p>
+                    <p>研究章节：{sections.length ? sections.join('、') : '待生成'}</p>
+                  </div>
+                </article>
+              </div>
+            )}
+
+            {activeSection === 'plm-panel' && (
+              <div className="mt-7 space-y-4">
+                {interviews.length ? interviews.map((item: any, index: number) => (
+                  <details key={`${item?.persona_type || 'persona'}-${index}`} className="rounded-lg border border-[#e1e8f1] bg-white p-5" open={index === 0}>
+                    <summary className="cursor-pointer text-base font-extrabold text-[#152033]">
+                      {compactText(item?.persona_type, `PLM 样本 ${index + 1}`)}
+                      <span className="ml-3 text-xs font-bold text-slate-400">展开查看原声</span>
+                    </summary>
+                    <p className="mt-3 text-sm font-bold leading-7 text-slate-600">{compactText(item?.summary, '访谈摘要待整理。')}</p>
+                    <div className="mt-4 space-y-3">
+                      {asArray(item?.responses).slice(0, 4).map((response: any, responseIndex: number) => (
+                        <div key={`${response?.question}-${responseIndex}`} className="rounded-lg bg-[#f8fafc] p-4">
+                          <div className="text-xs font-extrabold text-slate-500">{compactText(response?.question, `问题 ${responseIndex + 1}`)}</div>
+                          <p className="mt-2 text-sm leading-7 text-slate-700">{compactText(response?.answer, '原声待整理。')}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )) : (
+                  <div className="rounded-lg bg-[#f8fafc] p-5 text-sm font-bold leading-7 text-slate-600">PLM 访谈完成后，这里会出现可展开的顾客原声、样本画像和访谈摘要。</div>
+                )}
+              </div>
+            )}
+
+            {structuredSections.some(section => section.id === activeSection) && (
+              <div className="mt-7 grid gap-4 md:grid-cols-2">
+                <article className="rounded-lg bg-[#f8fafc] p-5">
+                  <h4 className="mb-3 text-sm font-extrabold text-[#152033]">该章节要解释什么</h4>
+                  <p className="text-sm font-bold leading-7 text-slate-600">{active.thesis}</p>
+                </article>
+                <article className="rounded-lg bg-[#f8fafc] p-5">
+                  <h4 className="mb-3 text-sm font-extrabold text-[#152033]">交互建议</h4>
+                  <p className="text-sm font-bold leading-7 text-slate-600">支持展开证据、查看关联 PLM 原声、跳转中间资源，并允许在左侧继续追问该章节。</p>
+                </article>
+              </div>
+            )}
+
+            {activeSection === 'evidence-map' && (
+              <div className="mt-7 space-y-3">
+                {evidenceItems.map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setOpenEvidence(openEvidence === item.id ? '' : item.id)}
+                    className="w-full rounded-lg border border-[#e1e8f1] bg-white p-5 text-left"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <h4 className="text-sm font-extrabold text-[#152033]">{item.title}</h4>
+                      <span className="text-xs font-extrabold text-[#2457d6]">{openEvidence === item.id ? '收起' : '展开'}</span>
+                    </div>
+                    {openEvidence === item.id && <p className="mt-3 text-sm font-bold leading-7 text-slate-600">{item.body}</p>}
+                  </button>
+                ))}
+              </div>
+            )}
           </section>
 
           {reportEdits.length > 0 && (
@@ -665,35 +786,20 @@ function ReportPreview({
             </section>
           )}
 
-          <section className="mt-8 grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border border-[#e1e8f1] bg-white p-6">
-              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">PLM Voices</div>
-              <h3 className="mt-2 text-xl font-extrabold text-[#152033]">仿真顾客访谈摘要</h3>
-              <div className="mt-5 space-y-3">
-                {interviews.length ? interviews.slice(0, 3).map((item: any, index: number) => (
-                  <div key={`${item?.persona_type || 'persona'}-${index}`} className="rounded-lg bg-[#f8fafc] p-4">
-                    <div className="text-sm font-extrabold text-[#152033]">{compactText(item?.persona_type, `PLM 样本 ${index + 1}`)}</div>
-                    <p className="mt-2 text-xs leading-6 text-slate-600">{compactText(item?.summary, '访谈摘要待整理。')}</p>
-                  </div>
-                )) : (
-                  <p className="rounded-lg bg-[#f8fafc] p-4 text-sm leading-7 text-slate-600">
-                    仿真顾客访谈结果会在研究计划完成后汇总到这里；当前不会用示例顾客替代真实输出。
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-[#e1e8f1] bg-white p-6">
-              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">Research Questions</div>
-              <h3 className="mt-2 text-xl font-extrabold text-[#152033]">可继续追问的问题</h3>
-              <div className="mt-5 space-y-3">
-                {(researchQuestions.length ? researchQuestions : ['针对某一章节继续下钻', '追问某类 PLM 样本的判断依据', '查看某项结论对应的中间资源']).slice(0, 4).map((question, index) => (
-                  <div key={`${question}-${index}`} className="flex gap-3 rounded-lg bg-[#f8fafc] p-4">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#eaf1ff] text-xs font-extrabold text-[#2457d6]">{index + 1}</span>
-                    <span className="text-sm font-bold leading-6 text-slate-600">{String(question)}</span>
-                  </div>
-                ))}
-              </div>
+          <section className="mt-8 rounded-lg border border-[#e1e8f1] bg-white p-6">
+            <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">All Chapters</div>
+            <h3 className="mt-2 text-xl font-extrabold text-[#152033]">完整报告结构</h3>
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {reportSections.map((section, index) => (
+                <button
+                  key={section.id}
+                  onClick={() => setActiveSection(section.id)}
+                  className="rounded-lg border border-[#e1e8f1] bg-[#fbfdff] p-4 text-left hover:border-[#b9ccff]"
+                >
+                  <div className="text-xs font-black text-[#3f73ff]">{String(index + 1).padStart(2, '0')}</div>
+                  <div className="mt-2 text-sm font-extrabold text-[#152033]">{section.title}</div>
+                </button>
+              ))}
             </div>
           </section>
         </main>
