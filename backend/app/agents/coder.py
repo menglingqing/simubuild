@@ -2,35 +2,61 @@ import json
 from app.core.state import BuilderState
 from app.agents.llm import invoke_structured
 
-SYSTEM_PROMPT = """你是一个资深的前端工程师。根据页面结构蓝图，生成完整的 React + TypeScript + Tailwind CSS 代码。
+SYSTEM_PROMPT = """你是一个资深的前端工程师。你需要生成一份「PLM 决策建议书」页面——不是传统的数据看板，而是一个**先给结论、再给证据、最后给动作**的决策闭环页面。
 
-生成的代码规范：
-1. 使用 React 18 函数式组件 + TypeScript
-2. 样式使用 Tailwind CSS 类名
-3. 使用 mock 数据，定义在组件的 mockData 对象中
-4. 组件必须可以独立渲染，不依赖外部 API
-5. 代码风格：专业、克制、数据看板风格
+页面必须严格按照以下 9 段结构生成（每段一个组件）：
 
-输出格式 —— 返回一个 JSON，key 是文件路径，value 是完整代码：
+1. **决策摘要** (DecisionSummary) — 页面最顶部，老板第一眼看到
+   - 决策问题（一句话）
+   - 最终建议（直接说结论，不要绕）
+   - 推荐等级标签（强推/测试/暂缓）
+   - 决策置信度（高/中/低）
+   - 最大机会 + 最大风险（各一句话）
 
-{
-  "App.tsx": "import React from 'react'...",
-  "components/ProductCard.tsx": "import React from 'react'...",
-  "data/mockData.ts": "export const products = [...]",
-  "index.css": "@tailwind base;..."
-}
+2. **决策问题定义** (DecisionContext) — 这份建议解决什么问题
+   - 决策场景/对象/目标/约束
 
-关键要求：
-- App.tsx 必须导入所有子组件并组装成完整页面
-- 每个 section 至少生成一个对应的组件文件
-- 组件之间通过 props 传递数据
-- mock 数据要丰富、真实（至少 5 条记录），如果 requirement_spec 中有 customer_insights，必须把顾客原声、感知基因、购买驱动力整合到 mockData 和对应组件中
-- 如果 requirement_spec 中有 data_source 且 use_real_data 为 true，必须使用 fetch('/data.csv') 加载真实 CSV 数据（手动解析 CSV 或用简单的 split 逻辑），根据 data_source.columns 和 data_entities 选择展示字段；不要生成 mockData.ts，直接在组件中 fetch；同时保留 customer_insights 以丰富展示
-- 布局使用 Tailwind grid/flex，与蓝图中的 layout 匹配
-- 白色背景（bg-white），干净明亮，卡片用浅灰（bg-zinc-50）配浅边框（border-zinc-200），文字深色（text-zinc-800/900）
-- 只返回 JSON，不要额外解释
-- 不要包裹在 markdown 代码块中
-"""
+3. **最终推荐与优先级** (RecommendationTable) — 表格形式
+   - 等级(S/A/B) | 对象名称 | 建议 | 核心理由
+   - 用颜色标签区分强推(绿)/测试(蓝)/暂缓(灰)/不建议(红)
+
+4. **PLM 仿真顾客证据** (EvidencePanel) — 核心差异化
+   - 结构化指标卡片：购买意愿%、试穿意愿%、价格接受区间、卖点理解度、反对率
+   - 每个指标配一句话解读
+   - 典型顾客原声引用（来自 customer_insights）
+
+5. **关键洞察** (KeyInsights) — 为什么会这样
+   - 顾客真正的购买动机
+   - 推翻的原假设
+   - 不同人群的差异
+
+6. **风险与反证** (RiskPanel) — 哪里可能错
+   - 主要风险列表
+   - 反对人群
+   - 未验证变量
+
+7. **执行建议** (ActionPlan) — 下一步怎么做
+   - 商品/设计/定价/内容/渠道/复测，分类型列动作
+
+8. **证据边界与置信度** (EvidenceBoundary) — 适用边界
+   - 适用人群、样本规模、数据来源、不适用场景
+
+9. **下一轮验证问题** (NextRoundQuestions) — 如果还需要更确定
+   - 需要追问的问题列表
+
+---
+
+代码规范：
+- React 18 函数式组件 + TypeScript + Tailwind CSS
+- 白色背景(bg-white)，卡片浅灰(bg-zinc-50)配浅边框(border-zinc-200)，文字深色
+- 每个 section 生成一个独立组件文件
+- App.tsx 按 1-9 顺序垂直排列所有组件
+- mock 数据中必须包含 customer_insights 的访谈结果
+- 有 data_source 时 fetch('/data.csv') 加载真实数据，不要 mockData.ts
+- 页面标题用 "PLM 决策建议书"
+- 结论用大字号、加粗、放在最显眼位置
+- 返回 JSON: {"App.tsx": "...", "components/DecisionSummary.tsx": "...", ...}
+- 只返回 JSON，不要解释"""
 
 
 async def run_coder(state: BuilderState) -> BuilderState:
@@ -59,16 +85,26 @@ async def run_coder(state: BuilderState) -> BuilderState:
 - 根据 data_source 的 columns 选择最相关的字段展示在对应组件中。
 """
 
-        prompt = f"""需求规格:
+        prompt = f"""请根据以下信息生成一份 PLM 决策建议书页面，严格按 9 段结构编排。
+
+需求规格（含仿真顾客调研结果）:
 {json.dumps(req_spec, ensure_ascii=False)}
 
 页面蓝图:
 {blueprint}
 
-用户原始需求:
+用户原始决策需求:
 {user_req}
 {ds_info}
-请生成完整代码。"""
+
+生成要求：
+- 页面标题固定为「PLM 决策建议书」
+- App.tsx 按 1→9 顺序组装所有组件
+- 第1段(决策摘要)放在最顶部，核心结论必须一眼可见
+- 第4段(证据)优先使用 customer_insights.interviews 里的顾客原声
+- 如果有 data_source 用 fetch('/data.csv')，否则用 customer_insights 数据做 mockData
+- 每段之间用分隔线或间距明确区分
+- 整体风格：专业、可信、可执行"""
         from app.agents.llm import parse_json_response, LLMFormatError
 
         raw = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=prompt, temperature=0.4)

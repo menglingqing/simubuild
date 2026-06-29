@@ -129,7 +129,7 @@ export function HomePage() {
 
           {/* Prompt Card */}
           <div className="relative max-w-[860px] mt-9 p-[18px_22px_22px] border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
-            <h2 className="mb-3.5 text-base font-semibold text-slate-700">描述你的业务决策需求</h2>
+            <h2 className="mb-3.5 text-base font-semibold text-slate-700">你要做什么决策？</h2>
             <textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
