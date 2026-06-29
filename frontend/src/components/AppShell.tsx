@@ -37,7 +37,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
           <div>
             <strong className="block text-[18px] tracking-tight text-slate-800">SimuBuild</strong>
-            <span className="block mt-0.5 text-[13px] text-slate-400">AI Application Factory</span>
+            <span className="block mt-0.5 text-[13px] text-slate-400">先仿真 · 再决策</span>
           </div>
         </div>
 
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Footer card */}
         <div className="m-5 p-5 border border-[#e3eaf7] rounded-[10px] bg-gradient-to-br from-[#f4f9ff] to-[#f0edff]">
           <strong className="block text-[18px] tracking-tight text-slate-800">SimuBuild</strong>
-          <span className="block mt-0.5 text-[13px] text-slate-400">AI Application Factory</span>
+          <span className="block mt-0.5 text-[13px] text-slate-400">先仿真 · 再决策</span>
         </div>
       </aside>
 

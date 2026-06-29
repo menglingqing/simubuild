@@ -4,14 +4,14 @@ import { createProject, listProjects, deleteProject, listDataSources, uploadData
 import { useEffect } from 'react'
 
 const QUICK_STARTS = [
-  { bg: '#fff0e6', color: '#ff7a1a', title: '爆款决策看板',
-    prompt: '帮我做一个服装品牌爆款基因分析看板。左侧商品池，中间基因链路，右侧仿真顾客原声，风格参考金融交易看板',
+  { bg: '#fff0e6', color: '#ff7a1a', title: '品类投入决策',
+    prompt: '下季度针织品类是否值得加大投入？请先调研仿真顾客对该品类的购买意愿、价格敏感度和款式偏好',
     svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg> },
-  { bg: '#f2e9ff', color: '#9b4dff', title: '库存分析报表',
-    prompt: '帮我做一个库存周转分析报表。顶部核心指标卡片，中间品类明细表格，底部库存预警列表',
+  { bg: '#f2e9ff', color: '#9b4dff', title: '爆款基因研判',
+    prompt: '最近卖爆的几款商品，基因还在不在？让仿真顾客告诉你他们的复购意愿和感知价值变化',
     svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> },
-  { bg: '#e8fff2', color: '#14c878', title: '顾客洞察面板',
-    prompt: '帮我做一个仿真顾客洞察面板。顶部筛选条件，左侧顾客标签分布，中间顾客原声流，右侧洞察建议',
+  { bg: '#e8fff2', color: '#14c878', title: '定价策略评估',
+    prompt: '新款连衣裙定价 399 还是 499？用仿真顾客调研不同价格带的购买转化率、感知性价比和竞品对比',
     svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg> },
 ]
 
@@ -124,17 +124,17 @@ export function HomePage() {
             <path d="M366 94c24 5 30 12 35 36 5-24 12-31 36-36-24-5-31-12-36-36-5 24-11 31-35 36z" fill="#9a49ff" />
           </svg>
 
-          <h1 className="text-[30px] font-bold tracking-[-0.04em] text-slate-800">欢迎回来，Admin 👋</h1>
-          <p className="mt-3.5 text-[17px] text-[#405074]">用一句话生成你的 AI 决策页面</p>
+          <h1 className="text-[30px] font-bold tracking-[-0.04em] text-slate-800">先调研，再决策</h1>
+          <p className="mt-3.5 text-[17px] text-[#405074]">在做出业务判断之前，让仿真顾客帮你完成消费者调研</p>
 
           {/* Prompt Card */}
           <div className="relative max-w-[860px] mt-9 p-[18px_22px_22px] border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
-            <h2 className="mb-3.5 text-base font-semibold text-slate-700">一句话生成 AI 页面</h2>
+            <h2 className="mb-3.5 text-base font-semibold text-slate-700">描述你的业务决策需求</h2>
             <textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleGenerate() } }}
-              placeholder="例如：帮我做一个服装品牌的仿真顾客决策看板，左边商品池，右边顾客原声"
+              placeholder="例如：下季度是否应该加大针织品类的投入？让仿真顾客帮你做消费决策调研"
               rows={4}
               className="w-full resize-none p-[18px] border border-[#dce5f4] rounded-lg outline-none bg-white/70 text-[#354263] text-[15px] font-inherit placeholder:text-slate-300 focus:border-blue-300 transition-colors"
             />
@@ -167,7 +167,7 @@ export function HomePage() {
 
         {/* Quick Start */}
         <section className="mt-9">
-          <h2 className="mb-3.5 text-base font-semibold text-slate-700">快速开始</h2>
+          <h2 className="mb-3.5 text-base font-semibold text-slate-700">典型决策场景</h2>
           <div className="grid grid-cols-3 gap-3.5">
             {QUICK_STARTS.map(qs => (
               <button
