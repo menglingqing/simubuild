@@ -196,3 +196,13 @@ export async function clarifyDecision(projectId: string, answers: string[]): Pro
   })
   if (!res.ok) throw new Error('Failed to save clarification')
 }
+
+export async function getClarifyOptions(projectId: string, prompt: string): Promise<{ questions: { question: string; options: string[] }[] }> {
+  const res = await fetch(`${BASE}/projects/${projectId}/clarify-options`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
+  })
+  if (!res.ok) throw new Error('Failed to get options')
+  return res.json()
+}

@@ -78,6 +78,54 @@ class ClarifyRequest(BaseModel):
     answers: list[str] = Field(..., min_length=3, max_length=3)
 
 
+class ClarifyOptionsRequest(BaseModel):
+    prompt: str = Field(..., min_length=5, max_length=2000)
+
+
+@router.post("/{project_id}/clarify-options")
+async def generate_clarify_options(project_id: str, req: ClarifyOptionsRequest, db: AsyncSession = Depends(get_db)):
+    """Generate contextual Socratic question options via LLM."""
+    from app.agents.llm import invoke_structured, parse_json_response
+
+    system = """你是一个决策教练。根据用户的需求描述，生成3个苏格拉底式选择题，帮助用户理清ta真正要做的决策。
+
+返回 JSON：
+{
+  "questions": [
+    {
+      "question": "你具体要做什么决策？",
+      "options": ["选项A：具体描述", "选项B：具体描述", "选项C：具体描述"]
+    },
+    {
+      "question": "你最不确定的是什么？",
+      "options": ["选项A", "选项B", "选项C"]
+    },
+    {
+      "question": "如果判断错了，最可能的原因是什么？",
+      "options": ["选项A", "选项B", "选项C"]
+    }
+  ]
+}
+
+规则：
+- 每个问题2-3个选项
+- 选项要具体，结合用户的实际场景，不要泛泛而谈
+- 选项之间要有区分度，覆盖不同的判断方向
+- 只返回JSON"""
+
+    try:
+        raw = await invoke_structured(system_prompt=system, user_prompt=req.prompt, temperature=0.5)
+        result = parse_json_response(raw)
+        return {"questions": result.get("questions", [])}
+    except Exception:
+        # Fallback: generic questions
+        return {"questions": [
+            {"question": "你具体要做什么决策？", "options": ["该不该做某个品类/产品", "该选哪个方案/款式", "该定什么价格/策略"]},
+            {"question": "你最不确定的是什么？", "options": ["顾客会不会买单", "竞品会不会跟进", "成本划不划算"]},
+            {"question": "如果判断错了，最可能的原因？", "options": ["高估了顾客需求", "低估了竞争压力", "忽略了执行难度"]},
+        ]}
+
+
 @router.post("/{project_id}/clarify")
 async def clarify_decision(project_id: str, req: ClarifyRequest, db: AsyncSession = Depends(get_db)):
     """Inject Socratic clarification answers into the project prompt."""

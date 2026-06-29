@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate, clarifyDecision } from '../lib/api'
+import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate, clarifyDecision, getClarifyOptions } from '../lib/api'
 
 // ── Types ──────────────────────────────────────────────
 
@@ -57,13 +57,10 @@ export function WorkspacePage() {
   const [subagentProgress, setSubagentProgress] = useState<{ persona: string; completed: number; total: number } | null>(null)
 
   // ── Socratic clarification ──
-  const SOCRATIC_QS = [
-    '你具体要做什么决策？用一句话说清楚：是选A还是选B，还是要判断某件事该不该做？',
-    '在这个决策里，你最不确定的是什么？哪些信息如果你现在知道了，就能帮你做判断？',
-    '如果你的判断最后被证明是错的，最可能的原因会是什么？',
-  ]
-  const [clarifyIdx, setClarifyIdx] = useState(0)
-  const [clarifyAnswers, setClarifyAnswers] = useState<string[]>([])
+  interface ClarifyQuestion { question: string; options: string[] }
+  const [clarifyQuestions, setClarifyQuestions] = useState<ClarifyQuestion[]>([])
+  const [clarifySelections, setClarifySelections] = useState<Record<number, number>>({})
+  const [clarifyLoading, setClarifyLoading] = useState(false)
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -207,18 +204,23 @@ export function WorkspacePage() {
           setCurrentStepIdx(3) // All done
         }
       } else {
-        // New project — start Socratic clarification
+        // New project — load Socratic options
         setMode('clarifying')
-        setMessages([
-          { type: 'system', text: '在开始之前，先帮你理清决策问题。' } as ChatMsg,
-          { type: 'agent', text: SOCRATIC_QS[0] } as ChatMsg,
-        ])
+        setClarifyLoading(true)
+        getProject(id).then(p => {
+          getClarifyOptions(id, p.prompt).then(r => {
+            setClarifyQuestions(r.questions || [])
+          }).catch(() => {}).finally(() => setClarifyLoading(false))
+        }).catch(() => setClarifyLoading(false))
       }
     }).catch(() => {
       setMode('clarifying')
-      setMessages([
-        { type: 'agent', text: SOCRATIC_QS[0] } as ChatMsg,
-      ])
+      setClarifyLoading(true)
+      if (id) {
+        getClarifyOptions(id, '').then(res => {
+          setClarifyQuestions(res.questions || [])
+        }).catch(() => {}).finally(() => setClarifyLoading(false))
+      }
     })
   }, [id, runStep])
 
@@ -261,6 +263,18 @@ export function WorkspacePage() {
     setPublishing(false)
   }
 
+  // ── Clarify confirm ──────────────────────────
+
+  async function handleClarifyConfirm() {
+    const answers = clarifyQuestions.map((q, i) => q.options[clarifySelections[i] ?? 0])
+    try { await clarifyDecision(id!, answers) } catch {}
+    setMessages([
+      { type: 'system', text: '决策问题已明确，开始仿真顾客调研...' } as ChatMsg,
+    ])
+    setMode('generating')
+    runStep(0)
+  }
+
   // ── Chat submit (works in both generating & modifying modes) ──
 
   const handleChatSubmit = async () => {
@@ -270,24 +284,10 @@ export function WorkspacePage() {
     setMessages(prev => [...prev, { type: 'user', text } as ChatMsg])
     setBusy(true)
 
-    // ── Socratic clarification phase ──
+    // During clarification, chat input submits modification feedback (skip clarify)
     if (mode === 'clarifying') {
-      const newAnswers = [...clarifyAnswers, text]
-      setClarifyAnswers(newAnswers)
-      const next = clarifyIdx + 1
-      if (next < SOCRATIC_QS.length) {
-        setClarifyIdx(next)
-        setMessages(prev => [...prev, { type: 'agent', text: SOCRATIC_QS[next] } as ChatMsg])
-        setBusy(false)
-      } else {
-        // All 3 answered — save to backend then start pipeline
-        try { await clarifyDecision(id, newAnswers) } catch {}
-        setMessages(prev => [...prev, { type: 'system', text: '决策问题已明确，开始仿真顾客调研...' } as ChatMsg])
-        setMode('generating')
-        setBusy(false)
-        runStep(0)
-      }
-      return
+      setBusy(false)
+      return  // Clarification uses chip selection, not text input
     }
 
     if (mode === 'generating') {
@@ -345,7 +345,62 @@ export function WorkspacePage() {
       <div className="flex-1 flex overflow-hidden">
         {/* ── Left Panel: conversation ── */}
         <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
-          {/* Messages */}
+          {/* Clarification UI */}
+          {mode === 'clarifying' && (
+            <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="text-center">
+                <div className="text-3xl mb-3">🧭</div>
+                <h2 className="text-lg font-bold text-slate-800">先理清决策问题</h2>
+                <p className="text-sm text-slate-400 mt-1">选择最符合你情况的选项，帮你收拢调研方向</p>
+              </div>
+
+              {clarifyLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="w-5 h-5 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
+                </div>
+              ) : (
+                <>
+                  {clarifyQuestions.map((q, qi) => (
+                    <div key={qi} className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 text-xs font-bold grid place-items-center shrink-0">{qi + 1}</span>
+                        <h3 className="text-sm font-semibold text-slate-700">{q.question}</h3>
+                      </div>
+                      <div className="space-y-1.5 pl-7">
+                        {q.options.map((opt, oi) => {
+                          const selected = clarifySelections[qi] === oi
+                          return (
+                            <button
+                              key={oi}
+                              onClick={() => setClarifySelections(prev => ({ ...prev, [qi]: oi }))}
+                              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm border transition-all ${
+                                selected
+                                  ? 'border-blue-400 bg-blue-50 text-blue-700 font-medium'
+                                  : 'border-zinc-200 bg-white text-slate-600 hover:border-zinc-300'
+                              }`}
+                            >
+                              {opt}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+
+                  <button
+                    onClick={handleClarifyConfirm}
+                    disabled={clarifyQuestions.length === 0 || Object.keys(clarifySelections).length < clarifyQuestions.length}
+                    className="w-full py-2.5 bg-[#115cff] text-white rounded-lg font-semibold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  >
+                    确认，开始仿真调研
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Messages (generating / modifying modes) */}
+          {mode !== 'clarifying' && (<>
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {messages.map((m, i) => {
               if (m.type === 'system') {
@@ -457,7 +512,7 @@ export function WorkspacePage() {
               </div>
             )}
           </div>
-
+          </>)}
           {/* Always-visible chat input */}
           <form
             onSubmit={e => { e.preventDefault(); handleChatSubmit() }}
