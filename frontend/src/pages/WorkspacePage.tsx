@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
-import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate } from '../lib/api'
+import { getStepStreamUrl, stepBack, submitModification, getProject, publishTemplate, clarifyDecision } from '../lib/api'
 
 // ── Types ──────────────────────────────────────────────
 
-type StepName = 'understand' | 'architect' | 'generate' | 'sandbox'
-type Mode = 'generating' | 'modifying'
+type StepName = 'clarify' | 'understand' | 'architect' | 'generate' | 'sandbox'
+type Mode = 'clarifying' | 'generating' | 'modifying'
 
 interface StepDoc {
   type: 'step'
@@ -25,6 +25,7 @@ type Message = StepDoc | ChatMsg
 
 const STEPS: StepName[] = ['understand', 'architect', 'generate', 'sandbox']
 const STEP_LABEL: Record<StepName, string> = {
+  clarify: '明确决策问题',
   understand: '需求分析专家',
   architect: '架构设计专家',
   generate: '工程化编程专家',
@@ -54,6 +55,15 @@ export function WorkspacePage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const [subagentProgress, setSubagentProgress] = useState<{ persona: string; completed: number; total: number } | null>(null)
+
+  // ── Socratic clarification ──
+  const SOCRATIC_QS = [
+    '你具体要做什么决策？用一句话说清楚：是选A还是选B，还是要判断某件事该不该做？',
+    '在这个决策里，你最不确定的是什么？哪些信息如果你现在知道了，就能帮你做判断？',
+    '如果你的判断最后被证明是错的，最可能的原因会是什么？',
+  ]
+  const [clarifyIdx, setClarifyIdx] = useState(0)
+  const [clarifyAnswers, setClarifyAnswers] = useState<string[]>([])
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -197,12 +207,18 @@ export function WorkspacePage() {
           setCurrentStepIdx(3) // All done
         }
       } else {
-        // New project — start generation
-        runStep(0)
+        // New project — start Socratic clarification
+        setMode('clarifying')
+        setMessages([
+          { type: 'system', text: '在开始之前，先帮你理清决策问题。' } as ChatMsg,
+          { type: 'agent', text: SOCRATIC_QS[0] } as ChatMsg,
+        ])
       }
     }).catch(() => {
-      // Project not found or error — start fresh
-      runStep(0)
+      setMode('clarifying')
+      setMessages([
+        { type: 'agent', text: SOCRATIC_QS[0] } as ChatMsg,
+      ])
     })
   }, [id, runStep])
 
@@ -253,6 +269,26 @@ export function WorkspacePage() {
     setChatInput('')
     setMessages(prev => [...prev, { type: 'user', text } as ChatMsg])
     setBusy(true)
+
+    // ── Socratic clarification phase ──
+    if (mode === 'clarifying') {
+      const newAnswers = [...clarifyAnswers, text]
+      setClarifyAnswers(newAnswers)
+      const next = clarifyIdx + 1
+      if (next < SOCRATIC_QS.length) {
+        setClarifyIdx(next)
+        setMessages(prev => [...prev, { type: 'agent', text: SOCRATIC_QS[next] } as ChatMsg])
+        setBusy(false)
+      } else {
+        // All 3 answered — save to backend then start pipeline
+        try { await clarifyDecision(id, newAnswers) } catch {}
+        setMessages(prev => [...prev, { type: 'system', text: '决策问题已明确，开始仿真顾客调研...' } as ChatMsg])
+        setMode('generating')
+        setBusy(false)
+        runStep(0)
+      }
+      return
+    }
 
     if (mode === 'generating') {
       // During generation: send feedback to re-run current step
@@ -430,7 +466,7 @@ export function WorkspacePage() {
             <input
               value={chatInput}
               onChange={e => setChatInput(e.target.value)}
-              placeholder="描述你想要的修改..."
+              placeholder={mode === 'clarifying' ? '回答上面的问题... (Enter 发送)' : '描述你想要的修改...'}
               disabled={busy}
               className="w-full bg-zinc-100 border border-zinc-200 rounded-lg px-3 py-2 text-sm
                          text-zinc-800 placeholder-zinc-400 focus:outline-none focus:border-zinc-400

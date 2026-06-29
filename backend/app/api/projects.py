@@ -74,6 +74,30 @@ async def get_project(project_id: str, db: AsyncSession = Depends(get_db)):
     }
 
 
+class ClarifyRequest(BaseModel):
+    answers: list[str] = Field(..., min_length=3, max_length=3)
+
+
+@router.post("/{project_id}/clarify")
+async def clarify_decision(project_id: str, req: ClarifyRequest, db: AsyncSession = Depends(get_db)):
+    """Inject Socratic clarification answers into the project prompt."""
+    project = await project_service.get_project(project_id, db)
+    if not project:
+        raise HTTPException(status_code=404, detail={"code": "PROJECT_NOT_FOUND", "message": "项目不存在"})
+
+    clarification = (
+        f"【决策者自述——请优先依据此信息进行需求分析】\n"
+        f"1. 决策问题：{req.answers[0]}\n"
+        f"2. 最不确定的因素：{req.answers[1]}\n"
+        f"3. 可能的错误原因：{req.answers[2]}\n"
+        f"---\n"
+        f"原始需求：{project.prompt}"
+    )
+    project.prompt = clarification
+    await db.commit()
+    return {"status": "clarified", "project_id": project_id}
+
+
 @router.delete("/{project_id}")
 async def delete_project(project_id: str, db: AsyncSession = Depends(get_db)):
     deleted = await project_service.delete_project(project_id, db)

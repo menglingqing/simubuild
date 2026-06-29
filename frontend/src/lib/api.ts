@@ -187,3 +187,12 @@ export async function deleteDataSource(id: string): Promise<void> {
   const res = await fetch(`${BASE}/data-sources/${id}`, { method: 'DELETE' })
   if (!res.ok) throw new Error('Failed to delete data source')
 }
+
+export async function clarifyDecision(projectId: string, answers: string[]): Promise<void> {
+  const res = await fetch(`${BASE}/projects/${projectId}/clarify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ answers }),
+  })
+  if (!res.ok) throw new Error('Failed to save clarification')
+}
