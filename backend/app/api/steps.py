@@ -1,0 +1,358 @@
+"""
+Step-by-step generation API with human-in-the-loop.
+Each endpoint runs ONE agent step, streams progress via SSE,
+and returns the step's output document for user review.
+"""
+import json
+import os
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+from sse_starlette.sse import EventSourceResponse
+from pydantic import BaseModel, Field
+
+from app.db.database import get_db, async_session
+from app.core.state import make_initial_state, BuilderState
+from app.services import project_service
+from app.sandbox.manager import sandbox_manager
+
+router = APIRouter(prefix="/api/projects", tags=["steps"])
+
+STEPS = ["understand", "architect", "generate", "sandbox"]
+
+
+async def _load_state(project_id: str, db: AsyncSession) -> BuilderState:
+    """Reconstruct BuilderState from DB."""
+    project = await project_service.get_project(project_id, db)
+    if not project:
+        raise HTTPException(status_code=404, detail={"code": "PROJECT_NOT_FOUND", "message": "项目不存在"})
+
+    project_dir = str(sandbox_manager._projects_root / project_id)
+
+    # Load generated files from disk if they exist
+    generated_files = {}
+    src_dir = sandbox_manager._projects_root / project_id / "src"
+    if src_dir.exists():
+        for root, _, filenames in os.walk(src_dir):
+            for f in filenames:
+                rel = os.path.relpath(os.path.join(root, f), src_dir)
+                fp = os.path.join(root, f)
+                try:
+                    with open(fp, "r", encoding="utf-8") as fh:
+                        generated_files[rel] = fh.read()
+                except Exception:
+                    pass
+
+    return {
+        "project_id": project_id,
+        "user_input": project.prompt,
+        "messages": [],
+        "requirement_spec": json.loads(project.requirement_spec) if project.requirement_spec else None,
+        "page_blueprint": json.loads(project.page_blueprint) if project.page_blueprint else None,
+        "generated_files": generated_files or None,
+        "modification_request": None,
+        "modified_files": None,
+        "status": project.status,
+        "current_node": "",
+        "preview_url": project.preview_url,
+        "project_dir": project_dir,
+        "error": None,
+        "iteration_count": 0,
+        "log_messages": [],
+    }
+
+
+async def _save_state(state: BuilderState, db: AsyncSession) -> None:
+    """Persist agent outputs to DB."""
+    await project_service.update_project_status(
+        project_id=state["project_id"],
+        status=state["status"],
+        preview_url=state.get("preview_url"),
+        preview_port=None,
+        requirement_spec=json.dumps(state["requirement_spec"], ensure_ascii=False) if state.get("requirement_spec") else None,
+        page_blueprint=json.dumps(state["page_blueprint"], ensure_ascii=False) if state.get("page_blueprint") else None,
+        db=db,
+    )
+
+
+async def _run_step(step: str, run_fn, state: BuilderState) -> dict:
+    """Run one agent step, save to DB, return output document."""
+    try:
+        result = await run_fn(state)
+    except Exception as e:
+        return {"error": f"执行失败: {str(e)}"}
+
+    if result.get("error"):
+        return {"error": result["error"]}
+
+    # Extract output document
+    if step == "understand":
+        doc = result.get("requirement_spec")
+    elif step == "architect":
+        doc = result.get("page_blueprint")
+    elif step == "generate":
+        files = result.get("generated_files", {})
+        doc = {"file_count": len(files), "files": sorted(files.keys())}
+    elif step == "sandbox":
+        doc = {"preview_url": result.get("preview_url")}
+    else:
+        doc = None
+
+    return {"step": step, "output": doc}
+
+
+# ── Step endpoints ──────────────────────────────────────────────
+
+@router.get("/{project_id}/steps/understand")
+async def step_understand(project_id: str, db: AsyncSession = Depends(get_db)):
+    """Run Analyst agent with subagent progress, return via SSE."""
+    from app.agents.analyst import run_analyst
+
+    state = await _load_state(project_id, db)
+
+    # Collect progress events into a list; the generator yields them all at once.
+    # SSE client receives them as they are yielded.
+    progress_events = []
+
+    async def on_progress(persona_type: str, completed: int, total: int):
+        progress_events.append({
+            "event": "subagent_progress",
+            "persona": persona_type,
+            "completed": completed,
+            "total": total,
+        })
+
+    # Check if project has a data source
+    project = await project_service.get_project(project_id, db)
+    from app.db.models import DataSource as DsModel
+    from sqlalchemy import select as sa_select
+
+    ds_info = None
+    if project and project.data_source_id:
+        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == project.data_source_id))
+        ds = ds_result.scalar_one_or_none()
+        if ds:
+            ds_info = {
+                "id": ds.id,
+                "name": ds.name,
+                "filename": ds.original_filename,
+                "file_path": ds.file_path,
+                "columns": [c["name"] for c in (json.loads(ds.columns_json) if ds.columns_json else [])],
+                "row_count": ds.row_count,
+            }
+
+    async def generator():
+        import asyncio
+
+        # Yield initial working event
+        yield {
+            "event": "working",
+            "data": json.dumps({"step": "understand", "message": "需求分析专家: 正在分析需求..."}, ensure_ascii=False),
+        }
+
+        # Run analyst in background, yield heartbeats to keep SSE alive
+        analyst_task = asyncio.ensure_future(
+            run_analyst(state, on_subagent_progress=on_progress)
+        )
+
+        while not analyst_task.done():
+            await asyncio.sleep(1)
+            while progress_events:
+                evt = progress_events.pop(0)
+                yield {"event": evt["event"], "data": json.dumps(evt, ensure_ascii=False)}
+            yield {"event": "heartbeat", "data": json.dumps({"step": "understand"}, ensure_ascii=False)}
+
+        while progress_events:
+            evt = progress_events.pop(0)
+            yield {"event": evt["event"], "data": json.dumps(evt, ensure_ascii=False)}
+
+        try:
+            result = analyst_task.result()
+        except Exception as e:
+            yield {"event": "error", "data": json.dumps({"message": f"需求分析失败: {str(e)}"}, ensure_ascii=False)}
+            return
+
+        # Inject data source info into requirement_spec
+        if ds_info and result.get("requirement_spec"):
+            result["requirement_spec"]["data_source"] = ds_info
+            result["requirement_spec"]["use_real_data"] = True
+
+        # Save to DB
+        async with async_session() as sdb:
+            await _save_state(result, sdb)
+
+        if result.get("error"):
+            yield {
+                "event": "error",
+                "data": json.dumps({"message": result["error"]}, ensure_ascii=False),
+            }
+        else:
+            doc = result.get("requirement_spec")
+            yield {
+                "event": "done",
+                "data": json.dumps({"step": "understand", "output": doc}, ensure_ascii=False),
+            }
+
+    return EventSourceResponse(generator())
+
+
+async def _run_step_with_save(step: str, run_fn, state, on_progress=None) -> dict:
+    """Run an agent step, save to DB, return result dict."""
+    try:
+        if on_progress:
+            result = await run_fn(state, on_subagent_progress=on_progress)
+        else:
+            result = await run_fn(state)
+        async with async_session() as sdb:
+            await _save_state(result, sdb)
+    except Exception as e:
+        return {"error": f"执行失败: {str(e)}"}
+
+    if result.get("error"):
+        return {"error": result["error"]}
+
+    if step == "understand":
+        doc = result.get("requirement_spec")
+    elif step == "architect":
+        doc = result.get("page_blueprint")
+    elif step == "generate":
+        files = result.get("generated_files", {})
+        doc = {"file_count": len(files), "files": sorted(files.keys())}
+    elif step == "sandbox":
+        doc = {"preview_url": result.get("preview_url")}
+    else:
+        doc = None
+
+    return {"step": step, "output": doc, "error": None}
+
+
+@router.get("/{project_id}/steps/architect")
+async def step_architect(project_id: str, db: AsyncSession = Depends(get_db)):
+    """Run Architect agent, return page blueprint for review."""
+    from app.agents.architect import run_architect
+    state = await _load_state(project_id, db)
+    if not state.get("requirement_spec"):
+        raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先完成需求分析"})
+
+    async def run_and_save(s):
+        r = await run_architect(s)
+        async with async_session() as sdb:
+            await _save_state(r, sdb)
+        return r
+
+    return await _run_step("architect", run_and_save, state)
+
+
+@router.get("/{project_id}/steps/generate")
+async def step_generate(project_id: str, db: AsyncSession = Depends(get_db)):
+    """Run Coder agent, return list of generated files for review."""
+    from app.agents.coder import run_coder
+    state = await _load_state(project_id, db)
+    if not state.get("page_blueprint"):
+        raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先完成页面架构"})
+
+    async def run_and_save(s):
+        r = await run_coder(s)
+        if r.get("generated_files"):
+            src_dir = Path(s["project_dir"]) / "src"
+            src_dir.mkdir(parents=True, exist_ok=True)
+            for fname, content in r["generated_files"].items():
+                fp = src_dir / fname
+                fp.parent.mkdir(parents=True, exist_ok=True)
+                fp.write_text(content, encoding="utf-8")
+        async with async_session() as sdb:
+            await _save_state(r, sdb)
+        return r
+
+    return await _run_step("generate", run_and_save, state)
+
+
+@router.get("/{project_id}/steps/sandbox")
+async def step_sandbox(project_id: str, db: AsyncSession = Depends(get_db)):
+    """Run sandbox, return preview URL."""
+    from app.agents.graph import run_sandbox_node
+    state = await _load_state(project_id, db)
+    if not state.get("generated_files"):
+        raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先生成代码"})
+
+    # Inject data source path if available (check both project field and requirement_spec)
+    from app.db.models import DataSource as DsModel
+    from sqlalchemy import select as sa_select
+
+    data_source_id = None
+    # Priority 1: project.data_source_id
+    project = await project_service.get_project(project_id, db)
+    if project and project.data_source_id:
+        data_source_id = project.data_source_id
+    # Priority 2: requirement_spec.data_source (fallback)
+    if not data_source_id and state.get("requirement_spec"):
+        spec = state["requirement_spec"]
+        ds_info = spec.get("data_source", {})
+        data_source_id = ds_info.get("id")
+
+    if data_source_id:
+        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == data_source_id))
+        ds = ds_result.scalar_one_or_none()
+        if ds:
+            state["data_source_path"] = ds.file_path
+            print(f"[Sandbox] Mounting data source: {ds.original_filename} at {ds.file_path}")
+
+    async def run_and_save(s):
+        sandbox_manager._copy_templates(s["project_dir"])
+        src_dir = Path(s["project_dir"]) / "src"
+        src_dir.mkdir(parents=True, exist_ok=True)
+        for fname, content in (s.get("generated_files") or {}).items():
+            fp = src_dir / fname
+            fp.parent.mkdir(parents=True, exist_ok=True)
+            fp.write_text(content, encoding="utf-8")
+        r = await run_sandbox_node(s)
+        async with async_session() as sdb:
+            await _save_state(r, sdb)
+        return r
+
+    return await _run_step("sandbox", run_and_save, state)
+
+
+# ── Back / Modify actions ───────────────────────────────────────
+
+class StepFeedback(BaseModel):
+    action: str = Field(..., pattern="^(confirm|back)$")
+    feedback: str = Field(default="", max_length=2000)
+
+
+@router.post("/{project_id}/steps/back")
+async def step_back(project_id: str, req: StepFeedback, db: AsyncSession = Depends(get_db)):
+    """User wants to go back a step with feedback. Returns which step to redo."""
+    project = await project_service.get_project(project_id, db)
+    if not project:
+        raise HTTPException(status_code=404, detail={"code": "PROJECT_NOT_FOUND", "message": "项目不存在"})
+
+    # Save the feedback as conversation
+    await project_service.add_conversation(project_id, "user", req.feedback, db)
+
+    # Clear outputs from the current step and subsequent steps so they re-run
+    status = project.status
+
+    if status in ("running", "done") or status == "sandbox":
+        # Go back to generate
+        project.page_blueprint = None
+        project.preview_url = None
+        project.status = "architecting"
+        back_to = "generate"
+    elif status == "generate":
+        # Go back to architect
+        project.requirement_spec = None
+        project.status = "analyzing"
+        back_to = "architect"
+    elif status in ("architecting", "architect"):
+        # Go back to understand
+        project.status = "created"
+        back_to = "understand"
+    else:
+        back_to = "understand"
+
+    # Store feedback for the re-run step to use
+    await db.commit()
+
+    return {"back_to": back_to, "feedback": req.feedback}
