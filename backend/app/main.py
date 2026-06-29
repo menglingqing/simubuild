@@ -1,5 +1,7 @@
+from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.projects import router as projects_router
 from app.api.stream import router as stream_router
@@ -24,6 +26,10 @@ app.include_router(steps_router)
 app.include_router(marketplace_router)
 app.include_router(datasource_router)
 
+# Static file serving for generated previews
+PREVIEW_DIR = Path.home() / "simubuild" / "previews"
+PREVIEW_DIR.mkdir(parents=True, exist_ok=True)
+
 
 @app.on_event("startup")
 async def startup():
@@ -33,3 +39,7 @@ async def startup():
 @app.get("/health")
 def health():
     return {"status": "ok", "version": "0.1.0"}
+
+
+# Mount after routes so API routes take priority
+app.mount("/preview", StaticFiles(directory=str(PREVIEW_DIR), html=True), name="preview")

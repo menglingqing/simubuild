@@ -2,67 +2,79 @@ import json
 from app.core.state import BuilderState
 from app.agents.llm import invoke_structured
 
-SYSTEM_PROMPT = """你是一个资深的前端工程师。你需要生成一份「PLM 决策建议书」页面——不是传统的数据看板，而是一个**先给结论、再给证据、最后给动作**的决策闭环页面。
+SYSTEM_PROMPT = """你是一个资深的前端工程师。生成一份交互式「PLM 决策建议书」HTML 页面。
 
-页面必须严格按照以下 9 段结构生成（每段一个组件）：
+你必须生成一个**自包含的 HTML 文件**，包含内联 CSS 和 JavaScript，可以直接在浏览器中打开。不需要 React、不需要构建工具。
 
-1. **决策摘要** (DecisionSummary) — 页面最顶部，老板第一眼看到
-   - 决策问题（一句话）
-   - 最终建议（直接说结论，不要绕）
-   - 推荐等级标签（强推/测试/暂缓）
-   - 决策置信度（高/中/低）
-   - 最大机会 + 最大风险（各一句话）
+## 页面结构（严格按此顺序）
 
-2. **决策问题定义** (DecisionContext) — 这份建议解决什么问题
-   - 决策场景/对象/目标/约束
+1. **决策摘要** — 页面顶部 Hero 区
+   - 决策问题（一句话，大字号）
+   - 最终建议（加粗结论，颜色标签：强推=绿/测试=蓝/暂缓=灰）
+   - 置信度 + 最大机会 + 最大风险（三列卡片横排）
 
-3. **最终推荐与优先级** (RecommendationTable) — 表格形式
-   - 等级(S/A/B) | 对象名称 | 建议 | 核心理由
-   - 用颜色标签区分强推(绿)/测试(蓝)/暂缓(灰)/不建议(红)
+2. **决策问题定义** — 可折叠区域
+   - 决策场景 / 对象 / 目标 / 约束，4 个标签切换
 
-4. **PLM 仿真顾客证据** (EvidencePanel) — 核心差异化
-   - 结构化指标卡片：购买意愿%、试穿意愿%、价格接受区间、卖点理解度、反对率
-   - 每个指标配一句话解读
-   - 典型顾客原声引用（来自 customer_insights）
+3. **最终推荐与优先级** — 表格
+   - 等级 | 对象 | 建议 | 核心理由
+   - S级绿色行、A级蓝色行、B级灰色行
 
-5. **关键洞察** (KeyInsights) — 为什么会这样
-   - 顾客真正的购买动机
-   - 推翻的原假设
-   - 不同人群的差异
+4. **PLM 仿真顾客证据** — 核心差异化
+   - 指标卡片横排：购买意愿%、试穿意愿%、价格接受、卖点理解、反对率
+   - 每张卡片：大数字 + 一句话解读
+   - 下方展开顾客原声（引用 quotes，带引号样式和 persona 标签）
 
-6. **风险与反证** (RiskPanel) — 哪里可能错
-   - 主要风险列表
-   - 反对人群
-   - 未验证变量
+5. **关键洞察** — 3 列
+   - 购买动机 / 推翻的假设 / 人群差异
 
-7. **执行建议** (ActionPlan) — 下一步怎么做
-   - 商品/设计/定价/内容/渠道/复测，分类型列动作
+6. **风险与反证** — 红色警告风格
+   - 风险列表，每条带严重程度图标
 
-8. **证据边界与置信度** (EvidenceBoundary) — 适用边界
-   - 适用人群、样本规模、数据来源、不适用场景
+7. **执行建议** — 标签切换
+   - 商品 | 设计 | 定价 | 内容 | 渠道 | 复测
+   - 6 个标签，点击切换内容
 
-9. **下一轮验证问题** (NextRoundQuestions) — 如果还需要更确定
-   - 需要追问的问题列表
+8. **证据边界与置信度** — 灰色信息区
+   - 适用人群 / 样本规模 / 数据来源 / 不适用场景
 
----
+9. **下一轮验证** — 编号列表
+   - 需要追问的问题
 
-代码规范：
-- React 18 函数式组件 + TypeScript + Tailwind CSS
-- 白色背景(bg-white)，卡片浅灰(bg-zinc-50)配浅边框(border-zinc-200)，文字深色
-- 每个 section 生成一个独立组件文件
-- App.tsx 按 1-9 顺序垂直排列所有组件
-- mock 数据中必须包含 customer_insights 的访谈结果
-- 有 data_source 时 fetch('/data.csv') 加载真实数据，不要 mockData.ts
-- 页面标题用 "PLM 决策建议书"
-- 结论用大字号、加粗、放在最显眼位置
-- 返回 JSON: {"App.tsx": "...", "components/DecisionSummary.tsx": "...", ...}
-- 只返回 JSON，不要解释"""
+## 交互要求
+- 第2段(决策问题定义)和第4段(顾客原声)使用 <details><summary> 折叠面板
+- 第7段(执行建议)使用标签切换(tab)
+- 第3段(推荐表格)悬停高亮行
+- 页面顶部固定导航锚点，点击滚动到对应段
+- 移动端响应式：手机上卡片从横排变为竖排
+
+## 视觉规范
+- 白色背景，浅灰卡片(bg:#f9fafb)，边框(#e5e7eb)
+- 标题用深色(#111827)，正文用中灰(#4b5563)，辅助文字浅灰(#9ca3af)
+- 绿色：建议/强推(#059669)，蓝色：测试/信息(#2563eb)，红色：风险/警告(#dc2626)
+- 字体：system-ui, -apple-system, sans-serif
+- 页面宽度 max-width: 960px，居中
+- 打印时隐藏导航栏
+
+## 数据来源
+- 顾客原声来自 customer_insights.interviews
+- 每个 persona_type 引用至少一条原声
+- 如果有 data_source 且 use_real_data=true，在 <script> 中用 fetch('/data.csv') 加载真实数据填充表格
+- 否则用 customer_insights 数据内嵌为 JavaScript 变量
+
+## 输出格式
+返回一个 JSON，只有一个 key：
+{"index.html": "<!DOCTYPE html>\\n<html>..."}
+所有 CSS 写在 <style> 里，所有 JS 写在 <script> 里。
+只返回 JSON，不要额外解释。"""
 
 
 async def run_coder(state: BuilderState) -> BuilderState:
     state["current_node"] = "generate"
     state["status"] = "coding"
-    state["log_messages"] = state.get("log_messages", []) + ["Coder: 开始生成代码..."]
+    state["log_messages"] = state.get("log_messages", []) + [
+        "工程化编程专家: 开始生成 PLM 决策建议书..."
+    ]
 
     if state.get("error"):
         return state
@@ -72,7 +84,6 @@ async def run_coder(state: BuilderState) -> BuilderState:
         user_req = state["user_input"]
         req_spec = state.get("requirement_spec") or {}
 
-        # Include data source info if available
         ds_info = ""
         if req_spec.get("use_real_data") and req_spec.get("data_source"):
             ds = req_spec["data_source"]
@@ -81,11 +92,9 @@ async def run_coder(state: BuilderState) -> BuilderState:
 - 文件名: {ds.get('filename', 'data.csv')}
 - 列名: {', '.join(ds.get('columns', []))}
 - 行数: {ds.get('row_count', 0)}
-- 重要: 不要生成 mockData，在 App.tsx 中用 fetch('/data.csv') 加载真实 CSV 数据。手动解析 CSV（用 split），取前 50 行展示。
-- 根据 data_source 的 columns 选择最相关的字段展示在对应组件中。
-"""
+- 在 <script> 中用 fetch('/data.csv') 加载真实数据填充第3段表格。"""
 
-        prompt = f"""请根据以下信息生成一份 PLM 决策建议书页面，严格按 9 段结构编排。
+        prompt = f"""请生成一份交互式 PLM 决策建议书 HTML 页面。
 
 需求规格（含仿真顾客调研结果）:
 {json.dumps(req_spec, ensure_ascii=False)}
@@ -93,60 +102,41 @@ async def run_coder(state: BuilderState) -> BuilderState:
 页面蓝图:
 {blueprint}
 
-用户原始决策需求:
+用户决策需求:
 {user_req}
 {ds_info}
-
-生成要求：
-- 页面标题固定为「PLM 决策建议书」
-- App.tsx 按 1→9 顺序组装所有组件
-- 第1段(决策摘要)放在最顶部，核心结论必须一眼可见
-- 第4段(证据)优先使用 customer_insights.interviews 里的顾客原声
-- 如果有 data_source 用 fetch('/data.csv')，否则用 customer_insights 数据做 mockData
-- 每段之间用分隔线或间距明确区分
-- 整体风格：专业、可信、可执行"""
+生成自包含的 index.html，包含内联 CSS 和 JS。"""
         from app.agents.llm import parse_json_response, LLMFormatError
 
         raw = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=prompt, temperature=0.4)
 
         files = None
-        # Attempt 1: parse directly
         try:
             files = parse_json_response(raw)
         except LLMFormatError:
             pass
 
-        # Attempt 2: retry with stricter format instruction
         if not files:
-            retry_prompt = prompt + "\n\n【重要】上一次返回的 JSON 格式有误。请确保返回合法的 JSON，所有字符串必须正确闭合，不要截断。直接返回 JSON，不要任何额外文本。"
-            raw2 = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=retry_prompt, temperature=0.2)
+            raw2 = await invoke_structured(
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=prompt + "\n\n【重要】上次 JSON 格式有误，请确保所有字符串正确闭合。",
+                temperature=0.2,
+            )
             try:
                 files = parse_json_response(raw2)
             except LLMFormatError:
                 pass
 
-        # Attempt 3: regex fallback — extract file blocks manually
-        if not files:
-            import re
-            files = {}
-            # Match patterns like "filename.tsx": "content"
-            # or code blocks with file names
-            blocks = re.findall(r'"([^"]+\.(?:tsx?|css|json))"\s*:\s*"', raw)
-            if not blocks:
-                # Try to extract code blocks with filenames in comments
-                blocks = re.findall(r'//\s*(\S+\.(?:tsx?|css))\s*\n(.*?)(?=//\s*\S+\.(?:tsx?|css)|$)', raw, re.DOTALL)
-            if not blocks:
-                raise Exception("代码生成JSON解析失败，重试一次后仍无法解析，请检查LLM返回格式")
-
-        if not files:
-            raise Exception("代码生成失败：无法从LLM返回中提取任何文件")
+        if not files or "index.html" not in files:
+            # Fallback: wrap raw output as HTML
+            files = {"index.html": raw if raw.startswith("<!DOCTYPE") else f"<!DOCTYPE html>\n<html><head><meta charset='UTF-8'><title>PLM 决策建议书</title></head><body><pre>{raw}</pre></body></html>"}
 
         state["generated_files"] = files
         state["log_messages"] = state.get("log_messages", []) + [
-            f"工程化编程专家: 生成了 {len(files)} 个文件: {', '.join(list(files.keys())[:5])}..."
+            "工程化编程专家: PLM 决策建议书 HTML 已生成"
         ]
     except Exception as e:
-        state["error"] = f"代码生成失败: {e}"
+        state["error"] = f"决策建议书生成失败: {e}"
         state["status"] = "error"
 
     return state

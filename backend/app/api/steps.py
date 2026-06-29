@@ -270,48 +270,44 @@ async def step_generate(project_id: str, db: AsyncSession = Depends(get_db)):
 
 @router.get("/{project_id}/steps/sandbox")
 async def step_sandbox(project_id: str, db: AsyncSession = Depends(get_db)):
-    """Run sandbox, return preview URL."""
-    from app.agents.graph import run_sandbox_node
+    """Write generated HTML to static dir and return preview URL. No Docker needed."""
+    import shutil
+
     state = await _load_state(project_id, db)
     if not state.get("generated_files"):
         raise HTTPException(status_code=400, detail={"code": "NEEDS_PRIOR_STEP", "message": "请先生成代码"})
 
-    # Inject data source path if available (check both project field and requirement_spec)
-    from app.db.models import DataSource as DsModel
-    from sqlalchemy import select as sa_select
+    # Write HTML to static preview directory
+    preview_dir = Path.home() / "simubuild" / "previews" / project_id
+    preview_dir.mkdir(parents=True, exist_ok=True)
 
-    data_source_id = None
-    # Priority 1: project.data_source_id
-    project = await project_service.get_project(project_id, db)
-    if project and project.data_source_id:
-        data_source_id = project.data_source_id
-    # Priority 2: requirement_spec.data_source (fallback)
-    if not data_source_id and state.get("requirement_spec"):
-        spec = state["requirement_spec"]
-        ds_info = spec.get("data_source", {})
-        data_source_id = ds_info.get("id")
-
-    if data_source_id:
-        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == data_source_id))
-        ds = ds_result.scalar_one_or_none()
-        if ds:
-            state["data_source_path"] = ds.file_path
-            print(f"[Sandbox] Mounting data source: {ds.original_filename} at {ds.file_path}")
-
-    async def run_and_save(s):
-        sandbox_manager._copy_templates(s["project_dir"])
-        src_dir = Path(s["project_dir"]) / "src"
-        src_dir.mkdir(parents=True, exist_ok=True)
-        for fname, content in (s.get("generated_files") or {}).items():
-            fp = src_dir / fname
+    try:
+        for fname, content in state["generated_files"].items():
+            fp = preview_dir / fname
             fp.parent.mkdir(parents=True, exist_ok=True)
             fp.write_text(content, encoding="utf-8")
-        r = await run_sandbox_node(s)
-        async with async_session() as sdb:
-            await _save_state(r, sdb)
-        return r
 
-    return await _run_step("sandbox", run_and_save, state)
+        # Copy CSV if data source exists
+        project = await project_service.get_project(project_id, db)
+        if project and project.data_source_id:
+            from app.db.models import DataSource as DsModel
+            from sqlalchemy import select as sa_select
+            ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == project.data_source_id))
+            ds = ds_result.scalar_one_or_none()
+            if ds and Path(ds.file_path).exists():
+                shutil.copy2(ds.file_path, preview_dir / "data.csv")
+    except Exception as e:
+        return {"error": f"文件写入失败: {str(e)}"}
+
+    preview_url = f"http://localhost:8001/preview/{project_id}/index.html"
+
+    # Update project status
+    state["preview_url"] = preview_url
+    state["status"] = "done"
+    async with async_session() as sdb:
+        await _save_state(state, sdb)
+
+    return {"step": "sandbox", "output": {"preview_url": preview_url}}
 
 
 # ── Back / Modify actions ───────────────────────────────────────
