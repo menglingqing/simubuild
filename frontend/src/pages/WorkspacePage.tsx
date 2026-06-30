@@ -15,6 +15,25 @@ interface ChatMsg {
   text: string
 }
 
+function markdownToHtml(md: string): string {
+  return md
+    .split('\n\n')
+    .map(block => {
+      block = block.trim()
+      if (!block) return ''
+      if (block.startsWith('### ')) return `<h3 class="text-base font-semibold text-slate-800 mt-4 mb-2">${block.slice(4)}</h3>`
+      if (block.startsWith('## ')) return `<h2 class="text-lg font-bold text-slate-800 mt-6 mb-3">${block.slice(3)}</h2>`
+      if (block.startsWith('# ')) return `<h1 class="text-xl font-bold text-slate-900 mt-6 mb-4">${block.slice(2)}</h1>`
+      // Process inline formatting within paragraph blocks
+      let html = block
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold">$1</strong>')
+        .replace(/\n- /g, '\n<li class="ml-4 list-disc">')
+        .replace(/\n/g, '<br/>')
+      return `<p class="text-sm text-slate-600 leading-relaxed mb-2">${html}</p>`
+    })
+    .join('\n')
+}
+
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>()
   const [mode, setMode] = useState<Mode>('loading')
@@ -51,6 +70,7 @@ export function WorkspacePage() {
     setMessages([{ role: 'agent', text: '你好，我是 SimuBuild 战略顾问。让我们先明确你的决策问题。' }])
     try {
       const res = await fetch(`/api/projects/${id}/engage`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({}) })
+      if (!res.ok) throw new Error(`Engagement failed: ${res.status}`)
       const data = await res.json()
       setPlan(data.plan)
       setBusy(false)
@@ -71,16 +91,25 @@ export function WorkspacePage() {
     const skillName = skills[idx]
     setMessages(prev => [...prev, { role: 'agent', text: `正在执行：${skillName}...` }])
 
+    if (skillName === 'Discovery') {
+      setMessages(prev => [...prev, { role: 'system', text: '正在并行访谈 8 位仿真顾客...' }])
+    }
+
     try {
       const res = await fetch(`/api/projects/${id}/skills/${skillName}`)
+      if (!res.ok) throw new Error(`${skillName} failed: ${res.status}`)
       const data = await res.json()
-      setArtifacts(prev => [...prev, { title: data.artifact_title, content: data.artifact_content, type: data.artifact_type }])
-      setActiveArtifact(artifacts.length) // point to new artifact
+      setArtifacts(prev => {
+        const newArtifacts = [...prev, { title: data.artifact_title, content: data.artifact_content, type: data.artifact_type }]
+        setActiveArtifact(newArtifacts.length - 1)
+        return newArtifacts
+      })
       setBusy(false)
 
       // If Recommendation, trigger preview
       if (skillName === 'Recommendation') {
         const pres = await fetch(`/api/projects/${id}/preview`)
+        if (!pres.ok) throw new Error(`Preview failed: ${pres.status}`)
         await pres.json()
       }
     } catch (e: any) {
@@ -102,10 +131,11 @@ export function WorkspacePage() {
     } else if (mode === 'modifying') {
       setBusy(true)
       try {
-        await fetch(`/api/projects/${id}/modify`, {
+        const mres = await fetch(`/api/projects/${id}/modify`, {
           method: 'POST', headers: {'Content-Type':'application/json'},
           body: JSON.stringify({ feedback: text }),
         })
+        if (!mres.ok) throw new Error(`Modify failed: ${mres.status}`)
         setMessages(prev => [...prev, { role: 'agent', text: '已收到修改意见，正在更新...' }])
       } catch { setMessages(prev => [...prev, { role: 'agent', text: '修改失败，请重试' }]) }
       setBusy(false)
@@ -183,7 +213,7 @@ export function WorkspacePage() {
                 {artifacts[activeArtifact]?.type === 'html' ? (
                   <iframe srcDoc={artifacts[activeArtifact].content} className="w-full h-full border-0" />
                 ) : (
-                  <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: artifacts[activeArtifact]?.content?.replace(/\n/g, '<br/>') || '' }} />
+                  <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: markdownToHtml(artifacts[activeArtifact]?.content || '') }} />
                 )}
               </div>
             </>
