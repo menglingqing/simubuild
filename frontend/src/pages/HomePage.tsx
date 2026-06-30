@@ -167,27 +167,29 @@ export function HomePage() {
           ) : (
             <div className="grid grid-cols-2 gap-3.5">
               {projects.map(p => (
-                <div key={p.id} className="grid grid-cols-[1fr_auto_auto] gap-3.5 items-center min-h-[92px] p-[18px_22px] border border-[#e3eaf7] rounded-lg bg-white/80">
-                  <div>
+                <div key={p.id} className="flex items-center justify-between min-h-[92px] p-[18px_22px] border border-[#e3eaf7] rounded-lg bg-white/80 hover:shadow-sm transition-shadow">
+                  <div className="min-w-0 flex-1 mr-3">
                     <h3 className="mb-2 text-[15px] font-semibold text-slate-700 truncate">{p.name}</h3>
                     <p className="text-[13px] text-slate-400">
-                      <span className={`font-extrabold text-xs mr-3.5 ${p.status === 'done' ? 'text-[#04b95f]' : p.status === 'error' ? 'text-red-500' : 'text-[#ff8a00]'}`}>
+                      <span className={`font-extrabold text-xs mr-2 ${p.status === 'done' ? 'text-[#04b95f]' : p.status === 'error' ? 'text-red-500' : 'text-[#ff8a00]'}`}>
                         {p.status}
                       </span>
                       {p.updated_at && new Date(p.updated_at).toLocaleString('zh-CN')}
                     </p>
                   </div>
-                  <Link
-                    to={`/projects/${p.id}/workspace`}
-                    className="inline-flex items-center justify-center w-[58px] h-[42px] rounded-lg bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100"
-                  >
-                    {p.status === 'done' ? '预览' : '继续'}
-                  </Link>
-                  <button onClick={() => handleDeleteClick(p.id)} className="text-slate-300 hover:text-red-400 transition-colors" title="删除">
-                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
-                    </svg>
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                      to={`/projects/${p.id}/workspace`}
+                      className="inline-flex items-center justify-center px-3 h-[36px] rounded-lg bg-[#f5f7fb] text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
+                    >
+                      {p.status === 'done' ? '预览' : '继续'}
+                    </Link>
+                    <button onClick={() => handleDeleteClick(p.id)} className="p-1.5 text-slate-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-colors" title="删除">
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
