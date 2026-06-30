@@ -136,12 +136,7 @@ export function WorkspacePage() {
         artifactIdx: newIdx,
       } as ChatMsg])
 
-      // If Recommendation, trigger preview
-      if (skillName === 'Recommendation') {
-        const pres = await fetch(`/api/projects/${id}/preview`)
-        if (!pres.ok) throw new Error(`Preview failed: ${pres.status}`)
-        await pres.json()
-      }
+      // Recommendation's HTML is displayed directly in the right panel
     } catch (e: any) {
       setMessages(prev => [...prev, { role: 'system', text: `${skillName} 执行失败: ${e.message}` }])
       setBusy(false)
