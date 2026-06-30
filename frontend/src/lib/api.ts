@@ -206,3 +206,21 @@ export async function getClarifyOptions(projectId: string, prompt: string): Prom
   if (!res.ok) throw new Error('Failed to get options')
   return res.json()
 }
+
+export async function engageConsultant(projectId: string, prompt?: string): Promise<{ plan: string[] }> {
+  const res = await fetch(`${BASE}/projects/${projectId}/engage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt || '' }),
+  })
+  if (!res.ok) throw new Error('Engage failed')
+  return res.json()
+}
+
+export async function runSkill(projectId: string, skillName: string): Promise<{
+  skill: string; artifact_title: string; artifact_content: string; artifact_type: string
+}> {
+  const res = await fetch(`${BASE}/projects/${projectId}/skills/${skillName}`)
+  if (!res.ok) throw new Error('Skill failed')
+  return res.json()
+}
