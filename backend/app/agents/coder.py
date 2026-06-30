@@ -2,16 +2,23 @@ import json
 from app.core.state import BuilderState
 from app.agents.llm import invoke_structured
 
-SYSTEM_PROMPT = """你是一个资深的前端工程师。生成一份交互式「PLM 决策建议书」HTML 页面。
+SYSTEM_PROMPT = """你是一个资深的前端工程师。生成一个**交互式决策看板** HTML 页面——这不是一份静态文档，而是可以下钻、筛选、探索数据的交互工具。
 
 你必须生成一个**自包含的 HTML 文件**，包含内联 CSS 和 JavaScript，可以直接在浏览器中打开。不需要 React、不需要构建工具。
 
+## 核心交互要求
+- 每个数据指标都可以点击下钻查看明细
+- 推荐表格支持按等级、名称排序和筛选
+- 顾客原声可以按 persona 类型筛选查看
+- 关键指标卡片 hover 显示详细解读 tooltip
+- 所有折叠面板默认展开第 1 段（决策摘要）
+
 ## 页面结构（严格按此顺序）
 
-1. **决策摘要** — 页面顶部 Hero 区
+1. **决策摘要** — 页面顶部 Hero 区，可点击指标下钻
    - 决策问题（一句话，大字号）
    - 最终建议（加粗结论，颜色标签：强推=绿/测试=蓝/暂缓=灰）
-   - 置信度 + 最大机会 + 最大风险（三列卡片横排）
+   - 置信度 + 最大机会 + 最大风险（三列卡片横排，点击弹出详细数据）
 
 2. **决策问题定义** — 可折叠区域
    - 决策场景 / 对象 / 目标 / 约束，4 个标签切换
@@ -73,7 +80,7 @@ async def run_coder(state: BuilderState) -> BuilderState:
     state["current_node"] = "generate"
     state["status"] = "coding"
     state["log_messages"] = state.get("log_messages", []) + [
-        "工程化编程专家: 开始生成 PLM 决策建议书..."
+        "工程化编程专家: 开始生成交互式决策看板..."
     ]
 
     if state.get("error"):
@@ -133,7 +140,7 @@ async def run_coder(state: BuilderState) -> BuilderState:
 
         state["generated_files"] = files
         state["log_messages"] = state.get("log_messages", []) + [
-            "工程化编程专家: PLM 决策建议书 HTML 已生成"
+            "工程化编程专家: 交互式决策看板已生成"
         ]
     except Exception as e:
         state["error"] = f"决策建议书生成失败: {e}"

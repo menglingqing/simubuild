@@ -163,10 +163,10 @@ class SynthesisSkill(ConsultingSkill):
 
 class RecommendationSkill(ConsultingSkill):
     name = "Recommendation"
-    description = "按模板生成最终决策建议书"
+    description = "生成交互式决策看板——支持下钻、筛选、数据探索"
     input_fields = ["requirement_spec", "page_blueprint"]
     output_fields = ["generated_files"]
-    output_artifact = "PLM 决策建议书"
+    output_artifact = "交互式决策看板"
 
     async def run(self, state, persona_call=None):
         from app.agents.coder import run_coder
