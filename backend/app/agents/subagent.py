@@ -30,6 +30,15 @@ PERSONA_TEMPLATES = [
     {"type": "自我表达型", "age": "30岁", "occupation": "自由职业者",
      "shopping_context": "常在 Instagram 和小红书看穿搭博主，买衣服表达个性",
      "priority": "设计感 > 品牌态度 > 实穿性"},
+    {"type": "场景驱动型", "age": "32岁", "occupation": "产品经理",
+     "shopping_context": "只在特定场景需要时才买——面试、年会、见客户，目的性很强",
+     "priority": "场合适配度 > 上身效果 > 价格"},
+    {"type": "品牌忠诚型", "age": "38岁", "occupation": "企业高管",
+     "shopping_context": "固定买两三个品牌，不怎么尝试新品牌，相信熟悉的品质",
+     "priority": "品牌信任度 > 面料舒适 > 设计创新"},
+    {"type": "冲动体验型", "age": "25岁", "occupation": "直播运营",
+     "shopping_context": "直播间氛围好的时候会冲动下单，但冷静下来退货率约 40%",
+     "priority": "即时吸引力 > 主播推荐 > 实际需要"},
 ]
 
 SUBAGENT_SYSTEM_PROMPT = """你正在模拟一个真实的消费者接受市场调研访谈。
@@ -97,7 +106,7 @@ async def _run_one_subagent(
 
 async def dispatch_customer_interviews(
     questions: list[str],
-    max_parallel: int = 5,
+    max_parallel: int = 8,
     on_progress: Callable[[str, int, int], Awaitable[None]] | None = None,
 ) -> list[dict]:
     """Dispatch research questions to parallel simulated customer subagents.
