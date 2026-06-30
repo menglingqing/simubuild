@@ -352,3 +352,54 @@ async def step_back(project_id: str, req: StepFeedback, db: AsyncSession = Depen
     await db.commit()
 
     return {"back_to": back_to, "feedback": req.feedback}
+
+
+# ── Skill dispatch endpoints ──────────────────────────────────────
+
+
+class EngageRequest(BaseModel):
+    prompt: str = Field(default="", min_length=0, max_length=5000)
+
+
+@router.post("/{project_id}/engage")
+async def engage_consultant(project_id: str, req: EngageRequest, db: AsyncSession = Depends(get_db)):
+    """AI consultant plans the engagement. Returns list of skills to execute."""
+    from app.agents.skills import plan_engagement
+
+    prompt = req.prompt
+    if not prompt:
+        project = await project_service.get_project(project_id, db)
+        if project:
+            prompt = project.prompt
+
+    plan = await plan_engagement(prompt)
+    return {"plan": plan, "project_id": project_id}
+
+
+@router.get("/{project_id}/skills/{skill_name}")
+async def run_skill(project_id: str, skill_name: str, db: AsyncSession = Depends(get_db)):
+    """Execute one consulting skill. Returns artifact content."""
+    from app.agents.skills import get_skill
+
+    skill = get_skill(skill_name)
+    if not skill:
+        raise HTTPException(status_code=404, detail={"message": f"Skill not found: {skill_name}"})
+
+    state = await _load_state(project_id, db)
+
+    async def persona_call(questions: list[str]) -> list[dict]:
+        from app.agents.subagent import dispatch_customer_interviews
+        return await dispatch_customer_interviews(questions, max_parallel=8)
+
+    result = await skill.run(state, persona_call=persona_call)
+
+    # Save state
+    async with async_session() as sdb:
+        await _save_state(result.state, sdb)
+
+    return {
+        "skill": skill_name,
+        "artifact_title": result.artifact_title,
+        "artifact_content": result.artifact_content,
+        "artifact_type": result.artifact_type,
+    }
