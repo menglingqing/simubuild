@@ -16,6 +16,8 @@ interface ChatMsg {
   action?: { label: string; onClick: () => void }
   artifactIdx?: number
   isSkillResult?: boolean
+  isRunning?: boolean
+  skillName?: string
 }
 
 function markdownToHtml(md: string): string {
@@ -96,11 +98,12 @@ export function WorkspacePage() {
     setMode('executing')
     setBusy(true)
     const skillName = skills[idx]
-    setMessages(prev => [...prev, { role: 'agent', text: `正在执行：${skillName}...` }])
-
-    if (skillName === 'Discovery') {
-      setMessages(prev => [...prev, { role: 'system', text: '正在并行访谈 8 位仿真顾客...' }])
-    }
+    setMessages(prev => [...prev, {
+      role: 'agent',
+      text: `正在执行 ${skillName}`,
+      isRunning: true,
+      skillName,
+    } as ChatMsg])
 
     try {
       const res = await fetch(`/api/projects/${id}/skills/${skillName}`)
@@ -113,8 +116,9 @@ export function WorkspacePage() {
       })
       setBusy(false)
 
-      // Add skill result bubble with action button
+      // Remove the running card, add skill result card
       const isLast = idx >= skills.length - 1
+      setMessages(prev => prev.filter(m => !m.isRunning || m.skillName !== skillName))
       const artifactIdx = artifacts.length // index after the one just pushed
       setMessages(prev => [...prev, {
         role: 'agent',
@@ -193,22 +197,38 @@ export function WorkspacePage() {
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {messages.map((m, i) => (
               <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
-                {/* Skill result bubble */}
-                {m.isSkillResult ? (
-                  <div
-                    className="inline-block max-w-[90%] rounded-xl border border-zinc-200 bg-white shadow-sm cursor-pointer hover:border-blue-300 transition-colors"
-                    onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
-                  >
-                    <div className="px-4 py-3 border-b border-zinc-100">
-                      <span className="text-xs font-semibold text-blue-500">📄 {m.text}</span>
+                {/* Running skill card with spinner */}
+                {m.isRunning ? (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+                      <span className="text-sm font-medium text-blue-600">{m.text}</span>
                     </div>
-                    <div className="px-4 py-2 text-xs text-zinc-400">
-                      点击查看详情 · 右侧面板已更新
+                    {m.skillName === 'Discovery' && (
+                      <p className="text-xs text-blue-400 mt-2 ml-6">正在并行访谈 8 位仿真顾客...</p>
+                    )}
+                  </div>
+                ) : m.isSkillResult ? (
+                /* Skill result card */
+                  <div className="rounded-xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
+                    <div className="px-4 py-3 flex items-center gap-2 border-b border-zinc-100">
+                      <span className="text-green-500 text-sm">✓</span>
+                      <span className="text-sm font-semibold text-zinc-700">{m.text}</span>
+                    </div>
+                    <div
+                      className="px-4 py-3 max-h-48 overflow-y-auto cursor-pointer hover:bg-zinc-50 transition-colors"
+                      onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
+                    >
+                      <p className="text-xs text-zinc-400 mb-1">点击查看完整产出物 ↓</p>
+                      <div className="text-xs text-zinc-500 leading-relaxed line-clamp-4"
+                           dangerouslySetInnerHTML={{ __html: markdownToHtml(
+                             (artifacts[m.artifactIdx ?? -1]?.content || '').slice(0, 500)
+                           ) }} />
                     </div>
                     {m.action && (
                       <button
                         onClick={(e) => { e.stopPropagation(); m.action!.onClick() }}
-                        className="w-full px-4 py-2.5 text-sm font-semibold text-white bg-[#115cff] hover:bg-blue-700 rounded-b-xl transition-colors"
+                        className="w-full px-4 py-2.5 text-sm font-semibold text-white bg-[#115cff] hover:bg-blue-700 transition-colors"
                       >
                         {m.action.label}
                       </button>
