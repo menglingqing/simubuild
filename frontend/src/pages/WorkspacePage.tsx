@@ -83,7 +83,7 @@ export function WorkspacePage() {
     if (!id) return
     setMode('planning')
     setBusy(true)
-    setMessages([{ role: 'agent', text: '你好，我是 SimuBuild 战略顾问。让我们先明确你的决策问题。' }])
+    setMessages([{ role: 'agent', text: '你好，我是 SimuBuild 战略顾问。我先调用几个工具来分析你的决策问题。' }])
     try {
       const res = await fetch(`/api/projects/${id}/engage`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({}) })
       if (!res.ok) throw new Error(`Engagement failed: ${res.status}`)
@@ -108,7 +108,7 @@ export function WorkspacePage() {
     const skillName = skills[idx]
     setMessages(prev => [...prev, {
       role: 'agent',
-      text: `正在执行：${SKILL_LABELS[skillName] || skillName}`,
+      text: `调用工具：${SKILL_LABELS[skillName] || skillName}`,
       isRunning: true,
       skillName,
     } as ChatMsg])
@@ -130,8 +130,9 @@ export function WorkspacePage() {
       const artifactIdx = artifacts.length // index after the one just pushed
       setMessages(prev => [...prev, {
         role: 'agent',
-        text: `${SKILL_LABELS[skillName] || skillName} 完成 —— ${data.artifact_title}`,
+        text: `${data.artifact_title}`,
         isSkillResult: true,
+        skillName,
         artifactIdx: artifactIdx,
         action: {
           label: isLast ? '查看最终建议 →' : '确认，继续下一步 →',
@@ -212,8 +213,11 @@ export function WorkspacePage() {
                       <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
                       <span className="text-sm font-medium text-blue-600">{m.text}</span>
                     </div>
+                    <p className="text-xs text-blue-400 mt-1.5 ml-6">
+                      预计产出：{m.skillName === 'Discovery' ? '调研发现备忘录' : m.skillName === 'Scoping' ? '咨询项目章程' : m.skillName === 'CrossExam' ? '交叉质证报告' : m.skillName === 'Synthesis' ? '分析底稿' : m.skillName === 'Recommendation' ? '交互式决策看板' : ''}
+                    </p>
                     {m.skillName === 'Discovery' && (
-                      <p className="text-xs text-blue-400 mt-2 ml-6">正在并行访谈 8 位仿真顾客...</p>
+                      <p className="text-xs text-blue-400 mt-1 ml-6">并行访谈 8 位仿真顾客...</p>
                     )}
                   </div>
                 ) : m.isSkillResult ? (
@@ -221,7 +225,12 @@ export function WorkspacePage() {
                   <div className="rounded-xl border border-zinc-200 bg-white shadow-sm overflow-hidden">
                     <div className="px-4 py-3 flex items-center gap-2 border-b border-zinc-100">
                       <span className="text-green-500 text-sm">✓</span>
-                      <span className="text-sm font-semibold text-zinc-700">{m.text}</span>
+                      <div>
+                        <span className="text-sm font-semibold text-zinc-700">{m.text}</span>
+                        {m.skillName && (
+                          <span className="text-xs text-zinc-400 ml-2">via {SKILL_LABELS[m.skillName] || m.skillName}</span>
+                        )}
+                      </div>
                     </div>
                     <div
                       className="px-4 py-3 max-h-48 overflow-y-auto cursor-pointer hover:bg-zinc-50 transition-colors"
@@ -251,12 +260,6 @@ export function WorkspacePage() {
                 )}
               </div>
             ))}
-            {busy && (
-              <div className="flex items-center gap-2 text-sm text-zinc-400">
-                <div className="w-3 h-3 border-2 border-zinc-300 border-t-blue-500 rounded-full animate-spin" />
-                SimuBuild 顾问正在工作中...
-              </div>
-            )}
             <div ref={messagesEndRef} />
           </div>
 
