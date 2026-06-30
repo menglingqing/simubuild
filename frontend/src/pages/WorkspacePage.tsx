@@ -45,13 +45,16 @@ export function WorkspacePage() {
   const [chatInput, setChatInput] = useState('')
   const [busy, setBusy] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const startedRef = useRef(false)
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  // ── On mount ──
+  // ── On mount (guarded against React StrictMode double-fire) ──
   useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
     if (!id) return
     getProject(id).then(p => {
       if (p.preview_url) {
