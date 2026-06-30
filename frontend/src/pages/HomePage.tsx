@@ -177,12 +177,13 @@ export function HomePage() {
                       {p.updated_at && new Date(p.updated_at).toLocaleString('zh-CN')}
                     </p>
                   </div>
-                  {p.preview_url && (
-                    <Link to={`/projects/${p.id}/workspace`} className="inline-flex items-center justify-center w-[58px] h-[42px] rounded-lg bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100">
-                      预览
-                    </Link>
-                  )}
-                  <button onClick={() => handleDeleteClick(p.id)} className="text-slate-300 hover:text-red-400 transition-colors">
+                  <Link
+                    to={`/projects/${p.id}/workspace`}
+                    className="inline-flex items-center justify-center w-[58px] h-[42px] rounded-lg bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100"
+                  >
+                    {p.status === 'done' ? '预览' : '继续'}
+                  </Link>
+                  <button onClick={() => handleDeleteClick(p.id)} className="text-slate-300 hover:text-red-400 transition-colors" title="删除">
                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
                     </svg>
