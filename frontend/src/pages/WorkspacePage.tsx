@@ -220,17 +220,16 @@ export function WorkspacePage() {
                       <span className="text-sm font-semibold text-zinc-700">{SKILL_LABELS[m.skillName||''] || ''} · {m.text}</span>
                     </div>
                     <div
-                      className="px-4 py-3 max-h-40 overflow-y-auto cursor-pointer hover:bg-zinc-100 transition-colors"
+                      className="px-4 py-3 max-h-32 overflow-hidden cursor-pointer hover:bg-zinc-100 transition-colors relative"
                       onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
                     >
-                      <div className="text-xs text-zinc-500 leading-relaxed line-clamp-3"
+                      <div className="text-xs scale-[0.6] origin-top-left w-[167%] opacity-70 pointer-events-none"
                            dangerouslySetInnerHTML={{ __html:
                              (artifacts[m.artifactIdx ?? -1]?.content || '')
                                .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-                               .replace(/<[^>]+>/g, ' ')
-                               .replace(/\s+/g, ' ')
-                               .slice(0, 400)
+                               .slice(0, 3000)
                            }} />
+                      <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-zinc-50 to-transparent" />
                     </div>
                     {mode === 'executing' && !busy && m.artifactIdx === latestResultIdx && (
                       <button
