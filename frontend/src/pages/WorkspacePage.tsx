@@ -90,6 +90,7 @@ export function WorkspacePage() {
       return
     }
     setCurrentSkillIdx(idx)
+    setMode('executing')
     setBusy(true)
     const skillName = skills[idx]
     setMessages(prev => [...prev, { role: 'agent', text: `正在执行：${skillName}...` }])
@@ -108,6 +109,15 @@ export function WorkspacePage() {
         return newArtifacts
       })
       setBusy(false)
+
+      // Prompt user to continue
+      const isLast = idx >= skills.length - 1
+      setMessages(prev => [...prev, {
+        role: 'agent',
+        text: isLast
+          ? `✅ ${skillName} 完成。输入任意内容查看最终结果。`
+          : `✅ ${skillName} 完成。输入任意内容继续下一步：${skills[idx + 1]}`
+      }])
 
       // If Recommendation, trigger preview
       if (skillName === 'Recommendation') {
@@ -128,9 +138,16 @@ export function WorkspacePage() {
     setChatInput('')
     setMessages(prev => [...prev, { role: 'user', text }])
 
-    if (mode === 'executing' && currentSkillIdx >= 0 && currentSkillIdx < plan.length - 1) {
+    if (mode === 'planning') {
+      // User described their problem — start engagement
+      startEngagement()
+    } else if (mode === 'executing' && currentSkillIdx >= 0 && currentSkillIdx < plan.length - 1) {
       // Continue to next skill
       executeSkill(currentSkillIdx + 1)
+    } else if (mode === 'executing' && currentSkillIdx >= plan.length - 1) {
+      // Last skill done — switch to modifying
+      setMode('modifying')
+      setMessages(prev => [...prev, { role: 'system', text: '咨询完成。输入修改意见继续调整。' }])
     } else if (mode === 'modifying') {
       setBusy(true)
       try {
