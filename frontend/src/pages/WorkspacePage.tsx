@@ -2,6 +2,14 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { getProject } from '../lib/api'
 
+const SKILL_LABELS: Record<string, string> = {
+  Scoping: '界定问题',
+  Discovery: '仿真调研',
+  CrossExam: '交叉质证',
+  Synthesis: '综合分析',
+  Recommendation: '决策看板',
+}
+
 type Mode = 'planning' | 'executing' | 'modifying' | 'loading'
 
 interface Artifact {
@@ -100,7 +108,7 @@ export function WorkspacePage() {
     const skillName = skills[idx]
     setMessages(prev => [...prev, {
       role: 'agent',
-      text: `正在执行 ${skillName}`,
+      text: `正在执行：${SKILL_LABELS[skillName] || skillName}`,
       isRunning: true,
       skillName,
     } as ChatMsg])
@@ -122,7 +130,7 @@ export function WorkspacePage() {
       const artifactIdx = artifacts.length // index after the one just pushed
       setMessages(prev => [...prev, {
         role: 'agent',
-        text: `**${skillName}** 完成 —— ${data.artifact_title}`,
+        text: `${SKILL_LABELS[skillName] || skillName} 完成 —— ${data.artifact_title}`,
         isSkillResult: true,
         artifactIdx: artifactIdx,
         action: {

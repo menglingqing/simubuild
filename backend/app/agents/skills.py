@@ -16,24 +16,28 @@ class ScopingSkill(ConsultingSkill):
         from app.agents.analyst import run_analyst
         state = await run_analyst(state, on_subagent_progress=None)
         spec = state.get("requirement_spec", {})
-        content = f"""## 咨询项目章程
-
-### 决策问题
-{spec.get('core_problem', state.get('user_input', ''))}
-
-### 目标用户
-{spec.get('target_user', '未指定')}
-
-### 页面模块
-{', '.join(spec.get('sections', []))}
-
-### 视觉风格
-{spec.get('style', '专业数据看板')}
-
-### 调研问题
-{chr(10).join(f'- {q}' for q in spec.get('research_questions', []))}
-"""
-        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state)
+        questions_html = ''.join(f'<li class="q-item">{q}</li>' for q in spec.get('research_questions', []))
+        sections_html = ''.join(f'<span class="tag">{s}</span>' for s in spec.get('sections', []))
+        content = f"""<div class="artifact">
+<style>
+.artifact{{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#1a1a2e}}
+.artifact h2{{font-size:22px;font-weight:700;margin:0 0 20px;color:#111827}}
+.artifact .card{{background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:18px 20px;margin-bottom:14px}}
+.artifact .card h3{{font-size:14px;font-weight:700;color:#6b7280;margin:0 0 8px;text-transform:uppercase;letter-spacing:.5px}}
+.artifact .card .value{{font-size:16px;color:#111827;line-height:1.5}}
+.artifact .tag{{display:inline-block;background:#eef2ff;color:#4f46e5;padding:4px 10px;border-radius:6px;font-size:13px;margin:3px 4px 3px 0}}
+.artifact .q-list{{list-style:none;padding:0;margin:0}}
+.artifact .q-item{{padding:10px 14px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:8px;font-size:14px;color:#374151;display:flex;align-items:flex-start;gap:8px}}
+.artifact .q-item::before{{content:"🔍";flex-shrink:0}}
+</style>
+<h2>📋 咨询项目章程</h2>
+<div class="card"><h3>决策问题</h3><div class="value">{spec.get('core_problem', state.get('user_input', ''))}</div></div>
+<div class="card"><h3>目标用户</h3><div class="value">{spec.get('target_user', '未指定')}</div></div>
+<div class="card"><h3>页面模块</h3><div class="value">{sections_html}</div></div>
+<div class="card"><h3>视觉风格</h3><div class="value">{spec.get('style', '专业数据看板')}</div></div>
+<div class="card"><h3>调研问题</h3><ul class="q-list">{questions_html}</ul></div>
+</div>"""
+        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state, artifact_type="html")
 
 
 class DiscoverySkill(ConsultingSkill):
@@ -60,24 +64,41 @@ class DiscoverySkill(ConsultingSkill):
         req_spec["customer_insights"] = ci
         state["requirement_spec"] = req_spec
 
-        # Build memo
-        lines = ["## 调研发现备忘录\n", f"### 调研问题\n"]
-        for q in questions:
-            lines.append(f"- {q}")
-        lines.append(f"\n### 受访顾客：{len(interviews)} 位\n")
+        # Build HTML memo
+        q_html = ''.join(f'<li>{q}</li>' for q in questions)
+        cards = ''
         for iv in interviews:
-            lines.append(f"#### {iv.get('persona_type', '未知')}")
-            lines.append(f"**概要：** {iv.get('summary', '')}")
-            for r in iv.get("responses", [])[:2]:
-                lines.append(f"- Q: {r.get('question', '')}")
-                lines.append(f"  A: {r.get('answer', '')}")
-            lines.append("")
+            responses = ''.join(
+                f'<div class="qa"><span class="q">Q: {r.get("question","")}</span><span class="a">{r.get("answer","")}</span></div>'
+                for r in iv.get("responses", [])[:2]
+            )
+            cards += f"""<div class="persona-card">
+<div class="persona-header"><span class="persona-name">{iv.get('persona_type','未知')}</span></div>
+<p class="summary">{iv.get('summary','')}</p>
+{responses}
+</div>"""
 
-        return SkillResult(
-            artifact_title=self.output_artifact,
-            artifact_content="\n".join(lines),
-            state=state,
-        )
+        content = f"""<div class="artifact">
+<style>
+.artifact{{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#1a1a2e}}
+.artifact h2{{font-size:22px;font-weight:700;margin:0 0 20px;color:#111827}}
+.artifact .questions{{background:#f0f4ff;border-radius:10px;padding:14px 18px;margin-bottom:18px}}
+.artifact .questions li{{font-size:14px;color:#374151;padding:4px 0}}
+.artifact .persona-card{{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:12px}}
+.artifact .persona-header{{margin-bottom:8px}}
+.artifact .persona-name{{font-weight:700;font-size:15px;color:#1e40af;background:#eef2ff;padding:3px 10px;border-radius:6px}}
+.artifact .summary{{font-size:14px;color:#6b7280;margin:8px 0;line-height:1.5;font-style:italic}}
+.artifact .qa{{margin-top:8px;font-size:13px}}
+.artifact .qa .q{{display:block;color:#9ca3af;font-size:12px;margin-bottom:2px}}
+.artifact .qa .a{{display:block;color:#374151;line-height:1.5;padding-left:8px;border-left:2px solid #e5e7eb}}
+.artifact .count{{font-size:13px;color:#6b7280;margin-bottom:16px}}
+</style>
+<h2>📋 调研发现备忘录</h2>
+<div class="questions"><h3 style="font-size:14px;font-weight:700;color:#4f46e5;margin:0 0 8px">调研问题</h3><ul style="margin:0;padding-left:18px">{q_html}</ul></div>
+<p class="count">👥 受访顾客：{len(interviews)} 位</p>
+{cards}
+</div>"""
+        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state, artifact_type="html")
 
 
 class CrossExamSkill(ConsultingSkill):
@@ -104,22 +125,31 @@ class CrossExamSkill(ConsultingSkill):
         )
         result = parse_json_response(raw)
 
-        content = f"""## 交叉质证报告
-
-### 对比对象
-- A: {p1.get('persona_type', '顾客A')}
-- B: {p2.get('persona_type', '顾客B')}
-
-### 共识点
-{chr(10).join(f'- {c}' for c in result.get('consensus', []))}
-
-### 分歧点
-{chr(10).join(f'- {d}' for d in result.get('divergence', []))}
-
-### 综合分析
-{result.get('insight', '')}
-"""
-        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state)
+        consensus_items = ''.join(f'<li>{c}</li>' for c in result.get('consensus', []))
+        divergence_items = ''.join(f'<li>{d}</li>' for d in result.get('divergence', []))
+        content = f"""<div class="artifact">
+<style>
+.artifact{{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#1a1a2e}}
+.artifact h2{{font-size:22px;font-weight:700;margin:0 0 20px;color:#111827}}
+.artifact .compare{{display:flex;gap:12px;margin-bottom:18px}}
+.artifact .compare-card{{flex:1;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;padding:14px}}
+.artifact .compare-card h4{{font-size:14px;font-weight:700;margin:0 0 4px}}
+.artifact .compare-card .type{{font-size:12px;color:#6b7280}}
+.artifact .section{{margin-bottom:16px}}
+.artifact .section h3{{font-size:15px;font-weight:700;color:#4f46e5;margin:0 0 8px}}
+.artifact .section ul{{margin:0;padding:0;list-style:none}}
+.artifact .section li{{padding:8px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;font-size:14px;color:#374151}}
+.artifact .section.consensus li{{border-left:3px solid #10b981}}
+.artifact .section.divergence li{{border-left:3px solid #f59e0b}}
+.artifact .insight-box{{background:#fefce8;border:1px solid #fde68a;border-radius:10px;padding:14px 16px;font-size:14px;color:#92400e;line-height:1.5}}
+</style>
+<h2>🔬 交叉质证报告</h2>
+<div class="compare"><div class="compare-card"><h4>{p1.get('persona_type','A')}</h4><div class="type">对比对象 A</div></div><div class="compare-card"><h4>{p2.get('persona_type','B')}</h4><div class="type">对比对象 B</div></div></div>
+<div class="section consensus"><h3>✅ 共识点</h3><ul>{consensus_items}</ul></div>
+<div class="section divergence"><h3>⚠️ 分歧点</h3><ul>{divergence_items}</ul></div>
+<div class="insight-box"><strong>综合分析：</strong>{result.get('insight','')}</div>
+</div>"""
+        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state, artifact_type="html")
 
 
 class SynthesisSkill(ConsultingSkill):
@@ -143,22 +173,39 @@ class SynthesisSkill(ConsultingSkill):
         req_spec["synthesis"] = result
         state["requirement_spec"] = req_spec
 
-        factors = "\n".join(f"- {f['factor']}（{f['direction']}，强度：{f['strength']}）" for f in result.get("key_factors", []))
-        content = f"""## 分析底稿
-
-### 因果链
-{chr(10).join(f'- {c}' for c in result.get('causal_chain', []))}
-
-### 关键决策因子
-{factors}
-
-### 反事实推演
-{result.get('counterfactual', '')}
-
-### 置信度
-{result.get('confidence', '未评估')}
-"""
-        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state)
+        factors_html = ''.join(
+            f'<div class="factor"><span class="factor-name">{f["factor"]}</span><span class="badge {f["direction"]}">{f["direction"]}</span><span class="strength">{f["strength"]}</span></div>'
+            for f in result.get("key_factors", [])
+        )
+        chain_html = ''.join(f'<li>{c}</li>' for c in result.get("causal_chain", []))
+        content = f"""<div class="artifact">
+<style>
+.artifact{{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#1a1a2e}}
+.artifact h2{{font-size:22px;font-weight:700;margin:0 0 20px;color:#111827}}
+.artifact .section{{margin-bottom:18px}}
+.artifact .section h3{{font-size:15px;font-weight:700;color:#4f46e5;margin:0 0 8px}}
+.artifact .chain{{list-style:none;padding:0}}
+.artifact .chain li{{padding:10px 14px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px;font-size:14px;color:#374151;position:relative;padding-left:28px}}
+.artifact .chain li::before{{content:"→";position:absolute;left:10px;color:#6366f1;font-weight:700}}
+.artifact .factor{{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-bottom:6px}}
+.artifact .factor-name{{flex:1;font-size:14px;font-weight:600;color:#374151}}
+.artifact .badge{{padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700}}
+.artifact .badge.正向{{background:#ecfdf5;color:#059669}}
+.artifact .badge.负向{{background:#fef2f2;color:#dc2626}}
+.artifact .strength{{font-size:12px;color:#6b7280;background:#f3f4f6;padding:2px 8px;border-radius:6px}}
+.artifact .counterfactual{{background:#fefce8;border:1px solid #fde68a;border-radius:10px;padding:14px 16px;font-size:14px;color:#92400e;line-height:1.5}}
+.artifact .confidence{{display:inline-block;padding:6px 14px;border-radius:8px;font-size:14px;font-weight:700;margin-top:8px}}
+.artifact .confidence.高{{background:#ecfdf5;color:#059669}}
+.artifact .confidence.中{{background:#fefce8;color:#d97706}}
+.artifact .confidence.低{{background:#fef2f2;color:#dc2626}}
+</style>
+<h2>🧩 综合分析底稿</h2>
+<div class="section"><h3>因果链</h3><ul class="chain">{chain_html}</ul></div>
+<div class="section"><h3>关键决策因子</h3>{factors_html}</div>
+<div class="counterfactual"><strong>🔄 反事实推演：</strong>{result.get('counterfactual','')}</div>
+<div class="confidence {result.get('confidence','中')}">置信度：{result.get('confidence','中')}</div>
+</div>"""
+        return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state, artifact_type="html")
 
 
 class RecommendationSkill(ConsultingSkill):
