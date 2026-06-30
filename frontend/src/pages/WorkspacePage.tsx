@@ -160,13 +160,24 @@ export function WorkspacePage() {
       startEngagement()
     } else if (mode === 'modifying') {
       setBusy(true)
+      setMessages(prev => [...prev, { role: 'agent', text: '已收到修改意见，正在重新生成决策看板...' }])
       try {
         const mres = await fetch(`/api/projects/${id}/modify`, {
           method: 'POST', headers: {'Content-Type':'application/json'},
           body: JSON.stringify({ feedback: text }),
         })
         if (!mres.ok) throw new Error(`Modify failed: ${mres.status}`)
-        setMessages(prev => [...prev, { role: 'agent', text: '已收到修改意见，正在更新...' }])
+        // Re-run Recommendation to update the right panel
+        const rres = await fetch(`/api/projects/${id}/skills/Recommendation`)
+        if (rres.ok) {
+          const rdata = await rres.json()
+          setArtifacts(prev => {
+            const updated = [...prev]
+            updated[updated.length - 1] = { title: rdata.artifact_title, content: rdata.artifact_content, type: rdata.artifact_type }
+            return updated
+          })
+          setMessages(prev => [...prev, { role: 'agent', text: '✅ 决策看板已更新，右侧面板已刷新。' }])
+        }
       } catch { setMessages(prev => [...prev, { role: 'agent', text: '修改失败，请重试' }]) }
       setBusy(false)
     }
@@ -218,9 +229,13 @@ export function WorkspacePage() {
                       onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
                     >
                       <div className="text-xs text-zinc-500 leading-relaxed line-clamp-3"
-                           dangerouslySetInnerHTML={{ __html: markdownToHtml(
-                             (artifacts[m.artifactIdx ?? -1]?.content || '').slice(0, 400)
-                           ) }} />
+                           dangerouslySetInnerHTML={{ __html:
+                             (artifacts[m.artifactIdx ?? -1]?.content || '')
+                               .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+                               .replace(/<[^>]+>/g, ' ')
+                               .replace(/\s+/g, ' ')
+                               .slice(0, 400)
+                           }} />
                     </div>
                     {mode === 'executing' && !busy && m.artifactIdx === latestResultIdx && (
                       <button
