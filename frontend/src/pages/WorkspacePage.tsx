@@ -52,6 +52,7 @@ export function WorkspacePage() {
   const [messages, setMessages] = useState<ChatMsg[]>([])
   const [artifacts, setArtifacts] = useState<Artifact[]>([])
   const [activeArtifact, setActiveArtifact] = useState(0)
+  const [latestResultIdx, setLatestResultIdx] = useState(-1)
   const [plan, setPlan] = useState<string[]>([])
   const [currentSkillIdx, setCurrentSkillIdx] = useState(-1)
   const [chatInput, setChatInput] = useState('')
@@ -125,13 +126,14 @@ export function WorkspacePage() {
 
       // Remove the running card, add skill result card
       setMessages(prev => prev.filter(m => !m.isRunning || m.skillName !== skillName))
-      const artifactIdx = artifacts.length
+      const newIdx = artifacts.length
+      setLatestResultIdx(newIdx)
       setMessages(prev => [...prev, {
         role: 'agent',
-        text: `${SKILL_LABELS[skillName] || skillName} · ${data.artifact_title}`,
+        text: data.artifact_title,
         isSkillResult: true,
         skillName,
-        artifactIdx: artifactIdx,
+        artifactIdx: newIdx,
       } as ChatMsg])
 
       // If Recommendation, trigger preview
@@ -196,24 +198,45 @@ export function WorkspacePage() {
                 {/* Running skill card with spinner */}
                 {m.isRunning ? (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 mb-2">
                       <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                      <span className="text-sm font-medium text-blue-600">{m.text}</span>
+                      <span className="text-sm font-semibold text-blue-700">{SKILL_LABELS[m.skillName||''] || m.text}</span>
                     </div>
+                    <p className="text-xs text-blue-400">正在执行...</p>
                     {m.skillName === 'Discovery' && (
-                      <p className="text-xs text-blue-400 mt-1.5 ml-6">并行访谈 8 位仿真顾客...</p>
+                      <p className="text-xs text-blue-400 mt-1">并行访谈 8 位仿真顾客...</p>
                     )}
                   </div>
                 ) : m.isSkillResult ? (
-                  <div
-                    className="rounded-xl border border-zinc-200 bg-white shadow-sm overflow-hidden cursor-pointer hover:border-blue-300 transition-colors"
-                    onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
-                  >
-                    <div className="px-4 py-3 flex items-center gap-2 border-b border-zinc-100">
+                  <div className="rounded-xl border border-zinc-200 bg-zinc-50 overflow-hidden">
+                    <div className="px-4 py-3 flex items-center gap-2 border-b border-zinc-100 bg-white">
                       <span className="text-green-500 text-sm">✓</span>
-                      <span className="text-sm font-semibold text-zinc-700">{m.text}</span>
+                      <span className="text-sm font-semibold text-zinc-700">{SKILL_LABELS[m.skillName||''] || ''} · {m.text}</span>
                     </div>
-                    <div className="px-4 py-2 text-xs text-zinc-400">点击查看详情 · 右侧面板已更新</div>
+                    <div
+                      className="px-4 py-3 max-h-40 overflow-y-auto cursor-pointer hover:bg-zinc-100 transition-colors"
+                      onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
+                    >
+                      <div className="text-xs text-zinc-500 leading-relaxed line-clamp-3"
+                           dangerouslySetInnerHTML={{ __html: markdownToHtml(
+                             (artifacts[m.artifactIdx ?? -1]?.content || '').slice(0, 400)
+                           ) }} />
+                    </div>
+                    {mode === 'executing' && !busy && m.artifactIdx === latestResultIdx && (
+                      <button
+                        onClick={() => {
+                          if (currentSkillIdx >= plan.length - 1) {
+                            setMode('modifying')
+                            setMessages(prev => [...prev, { role: 'system', text: '咨询完成。输入修改意见继续调整。' }])
+                          } else {
+                            executeSkill(currentSkillIdx + 1)
+                          }
+                        }}
+                        className="w-full py-2.5 text-sm font-semibold text-white bg-[#115cff] hover:bg-blue-700 transition-colors"
+                      >
+                        {currentSkillIdx >= plan.length - 1 ? '查看最终结果 →' : '确认，继续下一步 →'}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className={`inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm ${
@@ -226,26 +249,6 @@ export function WorkspacePage() {
             ))}
             <div ref={messagesEndRef} />
           </div>
-
-          {/* Confirm button — appears when a skill is done, not while busy */}
-          {mode === 'executing' && !busy && currentSkillIdx < plan.length && (
-            <div className="px-4 pb-3">
-              <button
-                onClick={() => {
-                  if (currentSkillIdx >= plan.length - 1) {
-                    setMode('modifying')
-                    setMessages(prev => [...prev, { role: 'system', text: '咨询完成。输入修改意见继续调整。' }])
-                  } else {
-                    executeSkill(currentSkillIdx + 1)
-                  }
-                }}
-                disabled={busy}
-                className="w-full py-2.5 bg-[#115cff] text-white rounded-lg font-semibold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 disabled:opacity-30 transition-all"
-              >
-                {currentSkillIdx >= plan.length - 1 ? '查看最终结果 →' : '确认，继续下一步 →'}
-              </button>
-            </div>
-          )}
 
           <form onSubmit={handleChatSubmit} className="border-t border-zinc-200 p-3">
             <input
