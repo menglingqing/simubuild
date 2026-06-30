@@ -13,6 +13,9 @@ interface Artifact {
 interface ChatMsg {
   role: 'user' | 'agent' | 'system'
   text: string
+  action?: { label: string; onClick: () => void }
+  artifactIdx?: number
+  isSkillResult?: boolean
 }
 
 function markdownToHtml(md: string): string {
@@ -110,13 +113,25 @@ export function WorkspacePage() {
       })
       setBusy(false)
 
-      // Prompt user to continue
+      // Add skill result bubble with action button
       const isLast = idx >= skills.length - 1
+      const artifactIdx = artifacts.length // index after the one just pushed
       setMessages(prev => [...prev, {
         role: 'agent',
-        text: isLast
-          ? `✅ ${skillName} 完成。输入任意内容查看最终结果。`
-          : `✅ ${skillName} 完成。输入任意内容继续下一步：${skills[idx + 1]}`
+        text: `**${skillName}** 完成 —— ${data.artifact_title}`,
+        isSkillResult: true,
+        artifactIdx: artifactIdx,
+        action: {
+          label: isLast ? '查看最终建议 →' : '确认，继续下一步 →',
+          onClick: () => {
+            if (isLast) {
+              setMode('modifying')
+              setMessages(prev => [...prev, { role: 'system', text: '咨询完成。在下方输入修改意见继续调整。' }])
+            } else {
+              executeSkill(idx + 1, skills)
+            }
+          }
+        }
       }])
 
       // If Recommendation, trigger preview
@@ -141,13 +156,6 @@ export function WorkspacePage() {
     if (mode === 'planning') {
       // User described their problem — start engagement
       startEngagement()
-    } else if (mode === 'executing' && currentSkillIdx >= 0 && currentSkillIdx < plan.length - 1) {
-      // Continue to next skill
-      executeSkill(currentSkillIdx + 1)
-    } else if (mode === 'executing' && currentSkillIdx >= plan.length - 1) {
-      // Last skill done — switch to modifying
-      setMode('modifying')
-      setMessages(prev => [...prev, { role: 'system', text: '咨询完成。输入修改意见继续调整。' }])
     } else if (mode === 'modifying') {
       setBusy(true)
       try {
@@ -185,11 +193,34 @@ export function WorkspacePage() {
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {messages.map((m, i) => (
               <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
-                <div className={`inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm ${
-                  m.role === 'user' ? 'bg-blue-500 text-white' :
-                  m.role === 'system' ? 'bg-zinc-100 text-zinc-400 text-xs' :
-                  'bg-zinc-100 text-zinc-700'
-                }`}>{m.text}</div>
+                {/* Skill result bubble */}
+                {m.isSkillResult ? (
+                  <div
+                    className="inline-block max-w-[90%] rounded-xl border border-zinc-200 bg-white shadow-sm cursor-pointer hover:border-blue-300 transition-colors"
+                    onClick={() => m.artifactIdx != null && setActiveArtifact(m.artifactIdx)}
+                  >
+                    <div className="px-4 py-3 border-b border-zinc-100">
+                      <span className="text-xs font-semibold text-blue-500">📄 {m.text}</span>
+                    </div>
+                    <div className="px-4 py-2 text-xs text-zinc-400">
+                      点击查看详情 · 右侧面板已更新
+                    </div>
+                    {m.action && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); m.action!.onClick() }}
+                        className="w-full px-4 py-2.5 text-sm font-semibold text-white bg-[#115cff] hover:bg-blue-700 rounded-b-xl transition-colors"
+                      >
+                        {m.action.label}
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className={`inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm ${
+                    m.role === 'user' ? 'bg-blue-500 text-white' :
+                    m.role === 'system' ? 'bg-zinc-100 text-zinc-400 text-xs' :
+                    'bg-zinc-100 text-zinc-700'
+                  }`}>{m.text}</div>
+                )}
               </div>
             ))}
             {busy && (
