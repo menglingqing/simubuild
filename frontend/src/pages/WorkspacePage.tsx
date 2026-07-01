@@ -103,7 +103,7 @@ export function WorkspacePage() {
           const savedHtml = spec._artifacts_html || ''
           const artifacts: Artifact[] = [
             { title: '咨询项目章程', content: spec ? `<div class="artifact"><h2>📋 咨询项目章程</h2><p><strong>决策问题：</strong>${spec.core_problem||''}</p><p><strong>目标用户：</strong>${spec.target_user||''}</p></div>` : '', type: 'markdown' as const },
-            { title: '调研发现备忘录', content: ci?.interviews ? ci.interviews.map((iv:any) => `<div class="persona-card"><strong>${iv.persona_type}</strong><p>${iv.summary||''}</p></div>`).join('') : '', type: 'markdown' as const },
+            { title: '访谈记录', content: ci?.interviews ? ci.interviews.map((iv:any) => `<div class="persona-card"><strong>${iv.persona_type}</strong><p>${iv.summary||''}</p></div>`).join('') : '', type: 'markdown' as const },
             { title: '交叉质证报告', content: '', type: 'markdown' as const },
             { title: '分析底稿', content: '', type: 'markdown' as const },
             { title: '交互式决策看板', content: savedHtml, type: 'html' as const },

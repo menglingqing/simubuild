@@ -45,7 +45,7 @@ class DiscoverySkill(ConsultingSkill):
     description = "派 8 位仿真顾客并行访谈，收集原声和决策因子"
     input_fields = ["requirement_spec"]
     output_fields = ["requirement_spec"]
-    output_artifact = "调研发现备忘录"
+    output_artifact = "访谈记录"
 
     async def run(self, state, persona_call=None):
         req_spec = state.get("requirement_spec", {})

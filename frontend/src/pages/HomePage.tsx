@@ -123,7 +123,7 @@ export function HomePage() {
 
         {/* Quick Start */}
         <section className="mt-9">
-          <h2 className="mb-3.5 text-base font-semibold text-slate-700">典型决策场景</h2>
+          <h2 className="mb-3.5 text-base font-semibold text-slate-700">快速开始</h2>
           <div className="grid grid-cols-3 gap-3.5">
             {QUICK_STARTS.map(qs => (
               <button
