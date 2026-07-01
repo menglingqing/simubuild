@@ -399,7 +399,7 @@ async def run_skill(project_id: str, skill_name: str, db: AsyncSession = Depends
 
     result = await skill.run(state, persona_call=persona_call)
 
-    # Save state + persist artifact content for history restoration
+    # Persist artifact + messages for history restoration
     if result.state.get("requirement_spec") and result.artifact_content:
         req = result.state["requirement_spec"]
         req[f"_artifact_{skill_name}"] = {
@@ -407,6 +407,7 @@ async def run_skill(project_id: str, skill_name: str, db: AsyncSession = Depends
             "content": result.artifact_content,
             "type": result.artifact_type,
         }
+        req["_messages"] = result.state.get("log_messages", [])
     async with async_session() as sdb:
         await _save_state(result.state, sdb)
 

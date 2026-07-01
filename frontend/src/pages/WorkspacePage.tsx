@@ -74,6 +74,13 @@ export function WorkspacePage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  // Persist messages to localStorage for history restoration
+  useEffect(() => {
+    if (id && messages.length > 0) {
+      try { localStorage.setItem(`simubuild_msgs_${id}`, JSON.stringify(messages)) } catch {}
+    }
+  }, [messages, id])
+
   // ESC to exit fullscreen
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setReportFullscreen(false) }
@@ -115,13 +122,22 @@ export function WorkspacePage() {
           setActiveArtifact(savedArtifacts.length - 1)
         }
 
-        setMessages([
-          { role: 'user', text: p.prompt },
-          { role: 'system' as const, text: isComplete
-            ? '已加载历史咨询结果。输入修改意见继续调整。'
-            : `已恢复咨询进度 (${savedArtifacts.length}/${skillOrder.length})，自动继续...`
-          },
-        ])
+        // Restore messages from localStorage if available
+        let restoredMsgs: ChatMsg[] = []
+        try {
+          const saved = localStorage.getItem(`simubuild_msgs_${id}`)
+          if (saved) restoredMsgs = JSON.parse(saved)
+        } catch {}
+        if (restoredMsgs.length === 0) {
+          restoredMsgs = [
+            { role: 'user', text: p.prompt },
+            { role: 'system' as const, text: isComplete
+              ? '已加载历史咨询结果。输入修改意见继续调整。'
+              : `已恢复咨询进度 (${savedArtifacts.length}/${skillOrder.length})，自动继续...`
+            },
+          ]
+        }
+        setMessages(restoredMsgs)
         if (!isComplete) {
           setTimeout(() => executeSkill(nextIdx + 1), 500)
         }
