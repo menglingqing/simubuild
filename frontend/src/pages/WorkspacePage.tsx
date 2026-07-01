@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getProject, getClarifyOptions, clarifyDecision } from '../lib/api'
+import { getProject, getClarifyOptions, clarifyDecision, publishTemplate } from '../lib/api'
 
 const SKILL_LABELS: Record<string, string> = {
   Scoping: '界定问题',
@@ -53,6 +53,10 @@ export function WorkspacePage() {
   const [artifacts, setArtifacts] = useState<Artifact[]>([])
   const [activeArtifact, setActiveArtifact] = useState(0)
   const [latestResultIdx, setLatestResultIdx] = useState(-1)
+  const [showPublish, setShowPublish] = useState(false)
+  const [publishName, setPublishName] = useState('')
+  const [publishing, setPublishing] = useState(false)
+  const [reportFullscreen, setReportFullscreen] = useState(false)
   const [plan, setPlan] = useState<string[]>([])
   const [currentSkillIdx, setCurrentSkillIdx] = useState(-1)
   const [chatInput, setChatInput] = useState('')
@@ -75,13 +79,46 @@ export function WorkspacePage() {
     startedRef.current = true
     if (!id) return
     getProject(id).then(p => {
-      if (p.preview_url) {
+      if (p.requirement_spec) {
+        // Existing project with consulting results — restore state
         setMode('modifying')
-        setMessages([{ role: 'system', text: '已加载历史项目。输入修改意见继续。' }])
+        setPlan(['Scoping','Discovery','CrossExam','Synthesis','Recommendation'])
+        setCurrentSkillIdx(4)
+        setMessages([
+          { role: 'system', text: `📋 初始问题：${p.prompt.slice(0, 80)}${p.prompt.length > 80 ? '...' : ''}` },
+          { role: 'system', text: '已加载历史咨询结果。输入修改意见继续调整。' },
+        ])
+        // Try to load artifacts from the project
+        const spec = p.requirement_spec
+        if (spec) {
+          const ci = spec.customer_insights
+          const synth = spec.synthesis
+          const artifacts: Artifact[] = [
+            { title: '咨询项目章程', content: '', type: 'markdown' },
+            { title: '调研发现备忘录', content: '', type: 'markdown' },
+            { title: '交叉质证报告', content: '', type: 'markdown' },
+            { title: '分析底稿', content: '', type: 'markdown' },
+            { title: '交互式决策看板', content: '', type: 'html' },
+          ]
+          // Populate from spec if available
+          if (spec) {
+            artifacts[0].content = `<div class="artifact"><h2>📋 咨询项目章程</h2><p><strong>决策问题：</strong>${spec.core_problem || ''}</p><p><strong>目标用户：</strong>${spec.target_user || ''}</p></div>`
+          }
+          if (ci?.interviews) {
+            const cards = ci.interviews.map((iv: any) => `<div class="persona-card"><strong>${iv.persona_type}</strong><p>${iv.summary || ''}</p></div>`).join('')
+            artifacts[1].content = `<div class="artifact"><h2>📋 调研发现备忘录</h2><p>受访顾客：${ci.interviews.length} 位</p>${cards}</div>`
+          }
+          setArtifacts(artifacts)
+          setLatestResultIdx(4)
+          setActiveArtifact(4)
+        }
       } else {
         // New project — show Socratic clarification first
         setMode('clarify')
-        setMessages([{ role: 'agent', text: '你好，我是 SimuBuild 战略顾问。在开始之前，我先帮你理清决策问题。' }])
+        setMessages([
+          { role: 'system', text: `📋 ${p.prompt.slice(0, 80)}${p.prompt.length > 80 ? '...' : ''}` },
+          { role: 'agent', text: '你好，我是 SimuBuild 战略顾问。在开始之前，我先帮你理清决策问题。' },
+        ])
         setClarifyLoading(true)
         getClarifyOptions(id, p.prompt).then((r: { questions: ClarifyQ[] }) => {
           setClarifyQs(r.questions || [])
@@ -167,6 +204,14 @@ export function WorkspacePage() {
     startEngagement()
   }
 
+  async function handlePublish() {
+    if (!id || !publishName.trim()) return
+    setPublishing(true)
+    try { await publishTemplate(id, publishName.trim(), '', []); setShowPublish(false); setPublishName('') }
+    catch { alert('发布失败') }
+    setPublishing(false)
+  }
+
   async function handleChatSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!chatInput.trim() || busy) return
@@ -213,9 +258,18 @@ export function WorkspacePage() {
               {currentSkillIdx + 1}/{plan.length} · {plan[currentSkillIdx]}
             </span>
           )}
-          {mode === 'modifying' && (
-            <Link to={`/projects/${id}/preview`} className="text-xs text-blue-500">预览</Link>
-          )}
+          <button
+            onClick={() => { if (artifacts.length > 0) setActiveArtifact(4); setShowPublish(true) }}
+            disabled={mode !== 'modifying'}
+            className="text-xs px-3 py-1.5 bg-zinc-900 text-white rounded-lg hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+          >发布</button>
+          <button
+            onClick={() => setReportFullscreen(!reportFullscreen)}
+            className="text-slate-400 hover:text-slate-600 transition-colors"
+            title="全屏"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
         </div>
       </header>
 
@@ -342,7 +396,7 @@ export function WorkspacePage() {
         </div>
 
         {/* ── Right: Artifacts ── */}
-        <div className="flex-1 flex flex-col bg-zinc-50">
+        <div className={`${reportFullscreen ? 'fixed inset-0 z-40 bg-white' : 'flex-1'} flex flex-col bg-zinc-50`}>
           {artifacts.length > 0 ? (
             <>
               <div className="flex gap-1 px-4 py-2 border-b border-zinc-200 bg-white overflow-x-auto shrink-0">
@@ -353,9 +407,7 @@ export function WorkspacePage() {
                     className={`shrink-0 px-3 py-1.5 rounded text-xs font-medium transition-colors ${
                       i === activeArtifact ? 'bg-blue-50 text-blue-600' : 'text-zinc-500 hover:bg-zinc-100'
                     }`}
-                  >
-                    📄 {a.title}
-                  </button>
+                  >📄 {a.title}</button>
                 ))}
               </div>
               <div className="flex-1 overflow-auto p-6">
@@ -368,15 +420,26 @@ export function WorkspacePage() {
             </>
           ) : (
             <div className="flex-1 flex items-center justify-center text-zinc-400">
-              <div className="text-center">
-                <div className="text-3xl mb-3">📋</div>
-                <p className="text-sm">咨询产出物将在这里展示</p>
-                <p className="text-xs text-zinc-300 mt-1">左边描述你的决策问题开始</p>
-              </div>
+              <div className="text-center"><div className="text-3xl mb-3">📋</div><p className="text-sm">咨询产出物将在这里展示</p></div>
             </div>
           )}
         </div>
       </div>
+
+      {/* Publish modal */}
+      {showPublish && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/40" onClick={() => setShowPublish(false)} />
+          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-96 shadow-2xl">
+            <h3 className="text-sm font-medium text-zinc-800 mb-4">发布到广场</h3>
+            <input value={publishName} onChange={e => setPublishName(e.target.value)} placeholder="模板名称" className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm mb-4 focus:outline-none focus:border-zinc-400" />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setShowPublish(false)} className="px-4 py-2 text-xs text-zinc-500">取消</button>
+              <button onClick={handlePublish} disabled={publishing || !publishName.trim()} className="px-4 py-2 text-xs bg-zinc-900 text-white rounded-lg disabled:opacity-50">{publishing ? '提交中...' : '发布'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
