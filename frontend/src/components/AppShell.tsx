@@ -3,9 +3,8 @@ import type { ReactNode } from 'react'
 
 const NAV_ITEMS = [
   { href: '/', label: '工作台', icon: 'home', match: '/' },
-  { href: '/marketplace', label: '探索技能', icon: 'compass', badge: 'NEW', match: '/marketplace' },
+  { href: '/marketplace', label: '技能 · 工具 · 模板', icon: 'compass', match: '/marketplace' },
   { href: '/projects', label: '我的项目', icon: 'folder', match: '/projects' },
-  { href: '/marketplace', label: '广场', icon: 'grid', match: '/marketplace' },
   { href: '#', label: '知识库', icon: 'book', match: null },
   { href: '#', label: '设置', icon: 'gear', match: null },
 ]
