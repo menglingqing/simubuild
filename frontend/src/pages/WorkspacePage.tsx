@@ -233,8 +233,10 @@ async function handlePublish() {
     setMessages(prev => [...prev, { role: 'user', text }])
 
     if (mode === 'planning') {
-      // User described their problem — start engagement
       startEngagement()
+    } else if (mode === 'executing' && currentSkillIdx >= 0 && currentSkillIdx < plan.length - 1) {
+      // Resume from where we left off
+      executeSkill(currentSkillIdx + 1)
     } else if (mode === 'modifying') {
       setBusy(true)
       setMessages(prev => [...prev, { role: 'agent', text: '已收到修改意见，正在重新生成决策看板...' }])
