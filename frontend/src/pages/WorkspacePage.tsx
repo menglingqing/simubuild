@@ -138,8 +138,9 @@ export function WorkspacePage() {
           ]
         }
         setMessages(restoredMsgs)
-        if (!isComplete) {
-          setTimeout(() => executeSkill(nextIdx + 1), 500)
+        if (!isComplete && nextIdx >= 0) {
+          const nextSkillIdx = nextIdx + 1
+          setTimeout(() => executeSkill(nextSkillIdx, skillOrder), 500)
         }
       } else {
         // New project — show initial question + Socratic clarification
