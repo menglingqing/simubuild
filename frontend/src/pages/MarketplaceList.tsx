@@ -4,7 +4,7 @@ import { listMarketplaceItems, type MarketplaceItem } from '../lib/api'
 import { AppHeader } from '../components/AppHeader'
 import { MarketplaceCard } from '../components/MarketplaceCard'
 
-const TYPE_LABELS: Record<string, string> = { agent: 'Agent', template: '模板', component: '组件' }
+const TYPE_LABELS: Record<string, string> = { skill: 'Skill', agent: 'Agent', tool: 'Tool', template: '模板' }
 
 export function MarketplaceList() {
   const [searchParams] = useSearchParams()

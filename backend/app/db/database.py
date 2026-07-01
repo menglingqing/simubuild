@@ -29,24 +29,24 @@ async def _seed_marketplace():
     from app.db.models import MarketplaceItem
 
     SEEDS = [
-        # ── Consulting Skills ──
-        {"id": "skill_scoping", "type": "agent", "name": "界定问题",
+        # ── Consulting Skills (type=skill) ──
+        {"id": "skill_scoping", "type": "skill", "name": "界定问题",
          "desc": "Socratic 决策树引导 + 需求澄清，输出结构化咨询项目章程。顾问工作流第一步。",
          "tags": ["咨询", "决策", "界定", "Socratic"], "icon": "🎯",
          "schema": {"role": "analyst", "input_fields": ["user_input"], "output_fields": ["requirement_spec"]}},
-        {"id": "skill_discovery", "type": "agent", "name": "仿真调研",
+        {"id": "skill_discovery", "type": "skill", "name": "仿真调研",
          "desc": "并行派发 8 位仿真顾客进行消费者访谈，收集购买决策原声和感知因子。",
          "tags": ["调研", "仿真", "顾客", "访谈"], "icon": "🔬",
          "schema": {"role": "reviewer", "input_fields": ["requirement_spec"], "output_fields": ["requirement_spec"]}},
-        {"id": "skill_crossexam", "type": "agent", "name": "交叉质证",
+        {"id": "skill_crossexam", "type": "skill", "name": "交叉质证",
          "desc": "对比不同 Persona 的访谈结果，提取共识点和分歧点，输出交叉质证报告。",
          "tags": ["分析", "对比", "质证"], "icon": "⚖️",
          "schema": {"role": "reviewer", "input_fields": ["requirement_spec"], "output_fields": ["requirement_spec"]}},
-        {"id": "skill_synthesis", "type": "agent", "name": "综合分析",
+        {"id": "skill_synthesis", "type": "skill", "name": "综合分析",
          "desc": "因果链分析 + 决策因子提取 + 反事实推演，输出结构化的分析底稿。",
          "tags": ["分析", "因果", "推演"], "icon": "🧩",
          "schema": {"role": "reviewer", "input_fields": ["requirement_spec"], "output_fields": ["requirement_spec"]}},
-        {"id": "skill_recommendation", "type": "agent", "name": "决策看板",
+        {"id": "skill_recommendation", "type": "skill", "name": "决策看板",
          "desc": "基于所有前置分析生成交互式 HTML 决策看板，支持下钻、筛选、数据探索。",
          "tags": ["生成", "看板", "交互", "HTML"], "icon": "📊",
          "schema": {"role": "coder", "input_fields": ["requirement_spec", "page_blueprint"], "output_fields": ["generated_files"]}},

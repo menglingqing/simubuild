@@ -5,9 +5,10 @@ import { AppHeader } from '../components/AppHeader'
 import { MarketplaceCard } from '../components/MarketplaceCard'
 
 const CATEGORIES = [
-  { type: 'agent', label: 'Agent 市场', desc: '可插拔的 AI Agent', icon: '🧠', count: 0 },
-  { type: 'template', label: '模板市场', desc: '页面 & 应用模板', icon: '📄', count: 0 },
-  { type: 'component', label: '组件市场', desc: '可复用 UI 组件', icon: '🧩', count: 0 },
+  { type: 'skill', label: 'Skill', desc: '顾问工作流技能', icon: '🎯', count: 0 },
+  { type: 'agent', label: 'Agent', desc: '可插拔的 AI Agent', icon: '🧠', count: 0 },
+  { type: 'tool', label: 'Tool', desc: '可调用的工具', icon: '🔧', count: 0 },
+  { type: 'template', label: '模板', desc: '页面 & 报告模板', icon: '📄', count: 0 },
 ]
 
 export function MarketplacePage() {
