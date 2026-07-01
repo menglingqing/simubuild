@@ -85,7 +85,7 @@ export function WorkspacePage() {
         setPlan(['Scoping','Discovery','CrossExam','Synthesis','Recommendation'])
         setCurrentSkillIdx(4)
         setMessages([
-          { role: 'system', text: `📋 初始问题：${p.prompt.slice(0, 80)}${p.prompt.length > 80 ? '...' : ''}` },
+          { role: 'user', text: p.prompt },
           { role: 'system', text: '已加载历史咨询结果。输入修改意见继续调整。' },
         ])
         // Try to load artifacts from the project
