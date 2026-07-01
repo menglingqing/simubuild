@@ -73,6 +73,13 @@ export function WorkspacePage() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  // ESC to exit fullscreen
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setReportFullscreen(false) }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
   // ── On mount (guarded against React StrictMode double-fire) ──
   useEffect(() => {
     if (startedRef.current) return
@@ -374,6 +381,18 @@ async function handlePublish() {
 
         {/* ── Right: Active Artifact ── */}
         <div className={`${reportFullscreen ? 'fixed inset-0 z-40 bg-white' : 'flex-1'} flex flex-col bg-zinc-50`}>
+          {reportFullscreen && (
+            <div className="flex items-center justify-between px-4 py-2 border-b border-zinc-200 bg-white shrink-0">
+              <span className="text-sm font-semibold text-zinc-600">{artifacts[activeArtifact]?.title || '产出物'}</span>
+              <button
+                onClick={() => setReportFullscreen(false)}
+                className="p-1.5 text-zinc-400 hover:text-zinc-600 hover:bg-zinc-100 rounded-lg transition-colors"
+                title="退出全屏 (Esc)"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="4 8 4 4 8 4"/><polyline points="20 16 20 20 16 20"/><line x1="4" y1="4" x2="9" y2="9"/><line x1="20" y1="20" x2="15" y2="15"/></svg>
+              </button>
+            </div>
+          )}
           {artifacts.length > 0 ? (
             <div className="flex-1 overflow-auto p-6">
               {artifacts[activeArtifact]?.type === 'html' ? (
