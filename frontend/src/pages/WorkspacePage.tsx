@@ -88,38 +88,40 @@ export function WorkspacePage() {
     if (!id) return
     getProject(id).then(p => {
       if (p.requirement_spec) {
-        // Existing project with consulting results — restore state
-        setMode('modifying')
-        setPlan(['Scoping','Discovery','CrossExam','Synthesis','Recommendation'])
-        setCurrentSkillIdx(4)
-        setMessages([
-          { role: 'user', text: p.prompt },
-          { role: 'system', text: '已加载历史咨询结果。输入修改意见继续调整。' },
-        ])
         // Restore saved artifacts from requirement_spec
         const spec = p.requirement_spec
-        if (spec) {
-          const savedArtifacts: Artifact[] = []
-          const skillOrder = ['Scoping','Discovery','CrossExam','Synthesis','Recommendation']
-          for (const sn of skillOrder) {
-            const key = `_artifact_${sn}`
-            const saved = (spec as any)[key]
-            if (saved?.content) {
-              savedArtifacts.push({ title: saved.title, content: saved.content, type: saved.type as 'html'|'markdown' })
-            }
-          }
-          // Fallback: if no saved artifacts, try legacy _artifacts_html
-          if (savedArtifacts.length === 0 && (spec as any)._artifacts_html) {
-            savedArtifacts.push({ title: '交互式决策看板', content: (spec as any)._artifacts_html, type: 'html' as const })
-          }
-          if (savedArtifacts.length > 0) {
-            setArtifacts(savedArtifacts)
-            setLatestResultIdx(savedArtifacts.length - 1)
-            setActiveArtifact(savedArtifacts.length - 1)
-            setPlan(skillOrder)
-            setCurrentSkillIdx(4)
+        const skillOrder = ['Scoping','Discovery','CrossExam','Synthesis','Recommendation']
+        const savedArtifacts: Artifact[] = []
+        for (const sn of skillOrder) {
+          const key = `_artifact_${sn}`
+          const saved = (spec as any)[key]
+          if (saved?.content) {
+            savedArtifacts.push({ title: saved.title, content: saved.content, type: saved.type as 'html'|'markdown' })
           }
         }
+        if (savedArtifacts.length === 0 && (spec as any)._artifacts_html) {
+          savedArtifacts.push({ title: '交互式决策看板', content: (spec as any)._artifacts_html, type: 'html' as const })
+        }
+
+        const isComplete = savedArtifacts.length >= skillOrder.length
+        const nextIdx = savedArtifacts.length - 1
+
+        setMode(isComplete ? 'modifying' : 'executing')
+        setPlan(skillOrder)
+        setCurrentSkillIdx(nextIdx >= 0 ? nextIdx : -1)
+        setArtifacts(savedArtifacts)
+        if (savedArtifacts.length > 0) {
+          setLatestResultIdx(savedArtifacts.length - 1)
+          setActiveArtifact(savedArtifacts.length - 1)
+        }
+
+        setMessages([
+          { role: 'user', text: p.prompt },
+          ...(isComplete
+            ? [{ role: 'system' as const, text: '已加载历史咨询结果。输入修改意见继续调整。' }]
+            : [{ role: 'system' as const, text: `已恢复咨询进度 (${savedArtifacts.length}/${skillOrder.length})。输入任意内容继续。` }]
+          ),
+        ])
       } else {
         // New project — show initial question + Socratic clarification
         setMode('clarify')
