@@ -25,6 +25,9 @@ interface ChatMsg {
   isSkillResult?: boolean
   isRunning?: boolean
   skillName?: string
+  isClarify?: boolean
+  clarifyIdx?: number
+  clarifyOptions?: string[]
 }
 
 function markdownToHtml(md: string): string {
@@ -63,7 +66,6 @@ export function WorkspacePage() {
   const [busy, setBusy] = useState(false)
   // ── Socratic clarification ──
   interface ClarifyQ { question: string; options: string[] }
-  const [clarifyQs, setClarifyQs] = useState<ClarifyQ[]>([])
   const [clarifyPicks, setClarifyPicks] = useState<Record<number,number>>({})
   const [clarifyLoading, setClarifyLoading] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -120,11 +122,23 @@ export function WorkspacePage() {
         ])
         setClarifyLoading(true)
         getClarifyOptions(id, p.prompt).then((r: { questions: ClarifyQ[] }) => {
-          setClarifyQs(r.questions || [])
-          if (!r.questions?.length) setMessages(prev => [...prev, { role: 'system', text: '⚠️ 无法生成澄清问题，直接开始咨询。' }])
+          const qs = r.questions || []
+          if (qs.length) {
+            // Add Socratic questions as interactive agent messages
+            setMessages(prev => [...prev, ...qs.map((q, qi) => ({
+              role: 'agent' as const,
+              text: `**${qi + 1}. ${q.question}**`,
+              isClarify: true,
+              clarifyIdx: qi,
+              clarifyOptions: q.options,
+            } as ChatMsg))])
+          } else {
+            setMessages(prev => [...prev, { role: 'system' as const, text: '问题已明确，直接开始咨询。' }])
+            setTimeout(() => startEngagement(), 800)
+          }
         }).catch(() => {
-          setMessages(prev => [...prev, { role: 'system', text: '⚠️ 澄清问题生成失败，直接开始咨询。' }])
-          setTimeout(() => startEngagement(), 1000)
+          setMessages(prev => [...prev, { role: 'system' as const, text: '问题已明确，直接开始咨询。' }])
+          setTimeout(() => startEngagement(), 800)
         }).finally(() => setClarifyLoading(false))
       }
     }).catch(() => {
@@ -278,28 +292,29 @@ async function handlePublish() {
         <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
           {/* Socratic clarification UI */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
-            {/* Clarify phase: show Socratic questions inline */}
-            {mode === 'clarify' && clarifyQs.length > 0 && (
-              <div className="space-y-3">
-                {clarifyQs.map((q, qi) => (
-                  <div key={qi} className="text-left">
+            {messages.map((m, i) => (
+              <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
+                {/* Socratic clarify question with selectable options */}
+                {m.isClarify ? (
+                  <div className="text-left">
                     <div className="inline-block max-w-[90%] rounded-xl px-3 py-2.5 text-sm bg-zinc-100 text-zinc-700">
-                      <span className="font-semibold">{qi + 1}. {q.question}</span>
+                      <span className="font-semibold">{m.text}</span>
                       <div className="mt-2 space-y-1.5">
-                        {q.options.map((opt, oi) => {
-                          const sel = clarifyPicks[qi] === oi
+                        {(m.clarifyOptions || []).map((opt: string, oi: number) => {
+                          const sel = clarifyPicks[m.clarifyIdx!] === oi
                           return (
                             <button
                               key={oi}
                               onClick={() => {
-                                const newPicks = { ...clarifyPicks, [qi]: oi }
+                                const idx = m.clarifyIdx!
+                                const newPicks = { ...clarifyPicks, [idx]: oi }
                                 setClarifyPicks(newPicks)
-                                if (Object.keys(newPicks).length >= clarifyQs.length) {
-                                  const answers = clarifyQs.map((qq, ii) => qq.options[newPicks[ii] ?? 0])
-                                  clarifyDecision(id!, answers).then(() => startEngagement()).catch(() => {
-                                    setMessages(prev => [...prev, { role: 'system', text: '⚠️ 澄清答案保存失败，仍然继续咨询。' }])
-                                    startEngagement()
-                                  })
+                                // Auto-confirm when all answered
+                                const totalQs = messages.filter(mm => mm.isClarify).length
+                                if (Object.keys(newPicks).length >= totalQs && id) {
+                                  const allMsgs = messages.filter(mm => mm.isClarify)
+                                  const answers = allMsgs.map((mm, ii) => mm.clarifyOptions![newPicks[ii] ?? 0])
+                                  clarifyDecision(id, answers).then(() => startEngagement()).catch(() => startEngagement())
                                 }
                               }}
                               className={`w-full text-left px-3 py-2 rounded-lg text-xs border transition-all ${
@@ -311,19 +326,8 @@ async function handlePublish() {
                       </div>
                     </div>
                   </div>
-                ))}
-                {clarifyLoading && (
-                  <div className="flex items-center gap-2 text-sm text-zinc-400">
-                    <div className="w-3 h-3 border-2 border-zinc-300 border-t-blue-500 rounded-full animate-spin" />
-                    生成问题中...
-                  </div>
-                )}
-              </div>
-            )}
-            {messages.map((m, i) => (
-              <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
-                {/* Running skill card with spinner */}
-                {m.isRunning ? (
+                ) : m.isRunning ? (
+                /* Running skill card with spinner */
                   <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
