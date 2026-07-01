@@ -121,7 +121,11 @@ export function WorkspacePage() {
         setClarifyLoading(true)
         getClarifyOptions(id, p.prompt).then((r: { questions: ClarifyQ[] }) => {
           setClarifyQs(r.questions || [])
-        }).catch(() => {}).finally(() => setClarifyLoading(false))
+          if (!r.questions?.length) setMessages(prev => [...prev, { role: 'system', text: '⚠️ 无法生成澄清问题，直接开始咨询。' }])
+        }).catch(() => {
+          setMessages(prev => [...prev, { role: 'system', text: '⚠️ 澄清问题生成失败，直接开始咨询。' }])
+          setTimeout(() => startEngagement(), 1000)
+        }).finally(() => setClarifyLoading(false))
       }
     }).catch(() => {
       setMode('clarify')
@@ -188,7 +192,11 @@ export function WorkspacePage() {
 
       // Recommendation's HTML is displayed directly in the right panel
     } catch (e: any) {
-      setMessages(prev => [...prev, { role: 'system', text: `${skillName} 执行失败: ${e.message}` }])
+      setMessages(prev => prev.filter(m => !m.isRunning || m.skillName !== skillName))
+      setMessages(prev => [...prev, {
+        role: 'system',
+        text: `⚠️ ${SKILL_LABELS[skillName] || skillName} 执行失败: ${e.message}。请重试或输入修改意见。`
+      }])
       setBusy(false)
     }
   }
@@ -288,7 +296,10 @@ async function handlePublish() {
                                 setClarifyPicks(newPicks)
                                 if (Object.keys(newPicks).length >= clarifyQs.length) {
                                   const answers = clarifyQs.map((qq, ii) => qq.options[newPicks[ii] ?? 0])
-                                  clarifyDecision(id!, answers).then(() => startEngagement()).catch(() => {})
+                                  clarifyDecision(id!, answers).then(() => startEngagement()).catch(() => {
+                                    setMessages(prev => [...prev, { role: 'system', text: '⚠️ 澄清答案保存失败，仍然继续咨询。' }])
+                                    startEngagement()
+                                  })
                                 }
                               }}
                               className={`w-full text-left px-3 py-2 rounded-lg text-xs border transition-all ${
