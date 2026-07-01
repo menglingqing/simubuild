@@ -117,11 +117,14 @@ export function WorkspacePage() {
 
         setMessages([
           { role: 'user', text: p.prompt },
-          ...(isComplete
-            ? [{ role: 'system' as const, text: '已加载历史咨询结果。输入修改意见继续调整。' }]
-            : [{ role: 'system' as const, text: `已恢复咨询进度 (${savedArtifacts.length}/${skillOrder.length})。输入任意内容继续。` }]
-          ),
+          { role: 'system' as const, text: isComplete
+            ? '已加载历史咨询结果。输入修改意见继续调整。'
+            : `已恢复咨询进度 (${savedArtifacts.length}/${skillOrder.length})，自动继续...`
+          },
         ])
+        if (!isComplete) {
+          setTimeout(() => executeSkill(nextIdx + 1), 500)
+        }
       } else {
         // New project — show initial question + Socratic clarification
         setMode('clarify')
