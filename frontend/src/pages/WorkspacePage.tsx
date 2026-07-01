@@ -275,6 +275,12 @@ export function WorkspacePage() {
           {/* Socratic clarification UI */}
           {mode === 'clarify' && (
             <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {/* Show initial question */}
+              {messages.filter(m => m.role === 'user').slice(0, 1).map((m, i) => (
+                <div key={i} className="text-right">
+                  <div className="inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm bg-blue-500 text-white">{m.text}</div>
+                </div>
+              ))}
               <div className="text-center">
                 <div className="text-3xl mb-3">🧭</div>
                 <h2 className="text-lg font-bold text-slate-800">先理清决策问题</h2>
