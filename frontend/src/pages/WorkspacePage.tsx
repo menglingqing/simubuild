@@ -92,7 +92,6 @@ export function WorkspacePage() {
         const spec = p.requirement_spec
         if (spec) {
           const ci = spec.customer_insights
-          const synth = spec.synthesis
           const artifacts: Artifact[] = [
             { title: '咨询项目章程', content: '', type: 'markdown' },
             { title: '调研发现备忘录', content: '', type: 'markdown' },
