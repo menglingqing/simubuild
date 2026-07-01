@@ -56,9 +56,6 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <NavIcon name={item.icon} />
                 <span>{item.label}</span>
-                {item.badge && (
-                  <span className="ml-auto px-2 py-0.5 rounded-full bg-red-50 text-[#ff3c58] text-[11px] font-bold">NEW</span>
-                )}
               </Link>
             )
           })}
