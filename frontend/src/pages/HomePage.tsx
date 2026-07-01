@@ -109,22 +109,13 @@ export function HomePage() {
               rows={4}
               className="w-full resize-none p-[18px] border border-[#dce5f4] rounded-lg outline-none bg-white/70 text-[#354263] text-[15px] font-inherit placeholder:text-slate-300 focus:border-blue-300 transition-colors"
             />
-            <div className="flex items-center gap-3 mt-3.5">
-              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
-                示例模板
-              </button>
-              
-              <button className="inline-flex items-center gap-2 h-[42px] px-[18px] rounded-[14px] bg-[#f5f7fb] text-slate-700 font-bold text-sm hover:bg-slate-100 transition-colors">
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
-                知识库
-              </button>
+            <div className="flex items-center justify-end mt-3.5">
               <button
                 onClick={handleGenerate}
                 disabled={loading || prompt.trim().length < 5}
-                className="ml-auto inline-flex items-center gap-2 h-[42px] px-[18px] rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_12px_24px_rgba(17,92,255,0.25)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                className="inline-flex items-center gap-2 h-[42px] px-5 rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
               >
-                {loading ? '创建中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2l2.4 7.2h7.6l-6 4.8 2.4 7.2-6-4.8-6 4.8 2.4-7.2-6-4.8h7.6z"/></svg> 生成页面</>}
+                {loading ? '发送中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> 发送</>}
               </button>
             </div>
           </div>
