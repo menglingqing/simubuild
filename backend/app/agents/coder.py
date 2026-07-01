@@ -101,7 +101,29 @@ async def run_coder(state: BuilderState) -> BuilderState:
 - 行数: {ds.get('row_count', 0)}
 - 在 <script> 中用 fetch('/data.csv') 加载真实数据填充第3段表格。"""
 
-        prompt = f"""请生成一份交互式 PLM 决策建议书 HTML 页面。
+        # Check for selected template
+        template = state.get("selected_template")
+        template_guide = ""
+        if template:
+            sections_desc = "\n".join(
+                f"  {i+1}. {s['section']} — 字段: {', '.join(s.get('fields',[])[:5])}"
+                + (f" [图表: {s['chart']}]" if s.get('chart') else "")
+                for i, s in enumerate(template["structure"])
+            )
+            template_guide = f"""
+## 选定报告模板：{template['name']}
+
+严格按以下结构生成 HTML，每个 section 一个组件：
+{sections_desc}
+
+交互要求：
+- 每个 [chart] 标记的 section 必须使用 Canvas/SVG 绘制真实图表（不是 mock 静态图）
+- 表格 section 支持排序和搜索过滤
+- 数字指标用大字号卡片展示，hover 显示 tooltip
+- 左侧固定导航目录，点击滚动到对应 section
+- 数据来自 customer_insights 的访谈结果，填充到对应字段"""
+
+        prompt = f"""请生成一份专业的「{template['name'] if template else '交互式决策看板'}」HTML 报告。
 
 需求规格（含仿真顾客调研结果）:
 {json.dumps(req_spec, ensure_ascii=False)}
@@ -112,7 +134,8 @@ async def run_coder(state: BuilderState) -> BuilderState:
 用户决策需求:
 {user_req}
 {ds_info}
-生成自包含的 index.html，包含内联 CSS 和 JS。"""
+{template_guide}
+生成自包含的 index.html，包含内联 CSS 和 JS。所有图表用 Canvas 真实绘制。"""
         from app.agents.llm import parse_json_response, LLMFormatError
 
         raw = await invoke_structured(system_prompt=SYSTEM_PROMPT, user_prompt=prompt, temperature=0.4)

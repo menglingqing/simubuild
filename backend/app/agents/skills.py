@@ -217,9 +217,17 @@ class RecommendationSkill(ConsultingSkill):
 
     async def run(self, state, persona_call=None):
         from app.agents.coder import run_coder
+        from app.agents.templates import select_template
+
+        # Select the best template based on requirement analysis
+        req_spec = state.get("requirement_spec", {})
+        template = select_template(req_spec)
+        # Inject template into state so coder can use it
+        state["selected_template"] = template
+
         state = await run_coder(state)
         return SkillResult(
-            artifact_title=self.output_artifact,
+            artifact_title=f"{template['name']}",
             artifact_content=state.get("generated_files", {}).get("index.html", ""),
             artifact_type="html",
             state=state,
