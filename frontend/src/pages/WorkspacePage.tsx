@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getProject } from '../lib/api'
+import { getProject, getClarifyOptions, clarifyDecision } from '../lib/api'
 
 const SKILL_LABELS: Record<string, string> = {
   Scoping: '界定问题',
@@ -10,7 +10,7 @@ const SKILL_LABELS: Record<string, string> = {
   Recommendation: '决策看板',
 }
 
-type Mode = 'planning' | 'executing' | 'modifying' | 'loading'
+type Mode = 'clarify' | 'planning' | 'executing' | 'modifying' | 'loading'
 
 interface Artifact {
   title: string
@@ -57,6 +57,11 @@ export function WorkspacePage() {
   const [currentSkillIdx, setCurrentSkillIdx] = useState(-1)
   const [chatInput, setChatInput] = useState('')
   const [busy, setBusy] = useState(false)
+  // ── Socratic clarification ──
+  interface ClarifyQ { question: string; options: string[] }
+  const [clarifyQs, setClarifyQs] = useState<ClarifyQ[]>([])
+  const [clarifyPicks, setClarifyPicks] = useState<Record<number,number>>({})
+  const [clarifyLoading, setClarifyLoading] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const startedRef = useRef(false)
 
@@ -74,9 +79,18 @@ export function WorkspacePage() {
         setMode('modifying')
         setMessages([{ role: 'system', text: '已加载历史项目。输入修改意见继续。' }])
       } else {
-        startEngagement()
+        // New project — show Socratic clarification first
+        setMode('clarify')
+        setMessages([{ role: 'agent', text: '你好，我是 SimuBuild 战略顾问。在开始之前，我先帮你理清决策问题。' }])
+        setClarifyLoading(true)
+        getClarifyOptions(id, p.prompt).then((r: { questions: ClarifyQ[] }) => {
+          setClarifyQs(r.questions || [])
+        }).catch(() => {}).finally(() => setClarifyLoading(false))
       }
-    }).catch(() => startEngagement())
+    }).catch(() => {
+      setMode('clarify')
+      setMessages([{ role: 'agent', text: '你好，请描述你的决策问题。' }])
+    })
   }, [id])
 
   async function startEngagement() {
@@ -143,6 +157,16 @@ export function WorkspacePage() {
     }
   }
 
+  // ── Clarify confirm ──
+
+  async function handleClarifyConfirm() {
+    if (!id || clarifyQs.length === 0) return
+    const answers = clarifyQs.map((q, i) => q.options[clarifyPicks[i] ?? 0])
+    try { await clarifyDecision(id, answers) } catch {}
+    setMessages(prev => [...prev, { role: 'system', text: '决策问题已明确，开始咨询。' }])
+    startEngagement()
+  }
+
   async function handleChatSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!chatInput.trim() || busy) return
@@ -198,6 +222,52 @@ export function WorkspacePage() {
       <div className="flex-1 flex overflow-hidden">
         {/* ── Left: Dialogue ── */}
         <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
+          {/* Socratic clarification UI */}
+          {mode === 'clarify' && (
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              <div className="text-center">
+                <div className="text-3xl mb-3">🧭</div>
+                <h2 className="text-lg font-bold text-slate-800">先理清决策问题</h2>
+                <p className="text-sm text-slate-400 mt-1">选择最符合你情况的选项</p>
+              </div>
+              {clarifyLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="w-5 h-5 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
+                </div>
+              ) : (
+                <>
+                  {clarifyQs.map((q, qi) => (
+                    <div key={qi} className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 text-xs font-bold grid place-items-center shrink-0">{qi + 1}</span>
+                        <h3 className="text-sm font-semibold text-slate-700">{q.question}</h3>
+                      </div>
+                      <div className="space-y-1.5 pl-7">
+                        {q.options.map((opt, oi) => {
+                          const sel = clarifyPicks[qi] === oi
+                          return (
+                            <button
+                              key={oi}
+                              onClick={() => setClarifyPicks(prev => ({ ...prev, [qi]: oi }))}
+                              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm border transition-all ${
+                                sel ? 'border-blue-400 bg-blue-50 text-blue-700 font-medium' : 'border-zinc-200 bg-white text-slate-600 hover:border-zinc-300'
+                              }`}
+                            >{opt}</button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    onClick={handleClarifyConfirm}
+                    disabled={clarifyQs.length === 0 || Object.keys(clarifyPicks).length < clarifyQs.length}
+                    className="w-full py-2.5 bg-[#115cff] text-white rounded-lg font-semibold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                  >确认，开始咨询</button>
+                </>
+              )}
+            </div>
+          )}
+          {mode !== 'clarify' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-3">
             {messages.map((m, i) => (
               <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
@@ -259,6 +329,7 @@ export function WorkspacePage() {
             <div ref={messagesEndRef} />
           </div>
 
+          )}
           <form onSubmit={handleChatSubmit} className="border-t border-zinc-200 p-3">
             <input
               value={chatInput}
