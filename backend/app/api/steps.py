@@ -307,6 +307,12 @@ async def step_sandbox(project_id: str, db: AsyncSession = Depends(get_db)):
     async with async_session() as sdb:
         await _save_state(state, sdb)
 
+    # Save generated HTML to requirement_spec for persistence
+    if state.get("requirement_spec") and state.get("generated_files", {}).get("index.html"):
+        state["requirement_spec"]["_artifacts_html"] = state["generated_files"]["index.html"]
+        async with async_session() as sdb:
+            await _save_state(state, sdb)
+
     return {"step": "sandbox", "output": {"preview_url": preview_url}}
 
 

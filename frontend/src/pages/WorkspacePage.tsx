@@ -92,31 +92,24 @@ export function WorkspacePage() {
         const spec = p.requirement_spec
         if (spec) {
           const ci = spec.customer_insights
+          const savedHtml = spec._artifacts_html || ''
           const artifacts: Artifact[] = [
-            { title: '咨询项目章程', content: '', type: 'markdown' },
-            { title: '调研发现备忘录', content: '', type: 'markdown' },
-            { title: '交叉质证报告', content: '', type: 'markdown' },
-            { title: '分析底稿', content: '', type: 'markdown' },
-            { title: '交互式决策看板', content: '', type: 'html' },
+            { title: '咨询项目章程', content: spec ? `<div class="artifact"><h2>📋 咨询项目章程</h2><p><strong>决策问题：</strong>${spec.core_problem||''}</p><p><strong>目标用户：</strong>${spec.target_user||''}</p></div>` : '', type: 'markdown' as const },
+            { title: '调研发现备忘录', content: ci?.interviews ? ci.interviews.map((iv:any) => `<div class="persona-card"><strong>${iv.persona_type}</strong><p>${iv.summary||''}</p></div>`).join('') : '', type: 'markdown' as const },
+            { title: '交叉质证报告', content: '', type: 'markdown' as const },
+            { title: '分析底稿', content: '', type: 'markdown' as const },
+            { title: '交互式决策看板', content: savedHtml, type: 'html' as const },
           ]
-          // Populate from spec if available
-          if (spec) {
-            artifacts[0].content = `<div class="artifact"><h2>📋 咨询项目章程</h2><p><strong>决策问题：</strong>${spec.core_problem || ''}</p><p><strong>目标用户：</strong>${spec.target_user || ''}</p></div>`
-          }
-          if (ci?.interviews) {
-            const cards = ci.interviews.map((iv: any) => `<div class="persona-card"><strong>${iv.persona_type}</strong><p>${iv.summary || ''}</p></div>`).join('')
-            artifacts[1].content = `<div class="artifact"><h2>📋 调研发现备忘录</h2><p>受访顾客：${ci.interviews.length} 位</p>${cards}</div>`
-          }
           setArtifacts(artifacts)
           setLatestResultIdx(4)
           setActiveArtifact(4)
         }
       } else {
-        // New project — show Socratic clarification first
+        // New project — show initial question + Socratic clarification
         setMode('clarify')
         setMessages([
-          { role: 'system', text: `📋 ${p.prompt.slice(0, 80)}${p.prompt.length > 80 ? '...' : ''}` },
-          { role: 'agent', text: '你好，我是 SimuBuild 战略顾问。在开始之前，我先帮你理清决策问题。' },
+          { role: 'user', text: p.prompt },
+          { role: 'agent', text: '你好，我是 SimuBuild 战略顾问。我先帮你理清这个决策问题。' },
         ])
         setClarifyLoading(true)
         getClarifyOptions(id, p.prompt).then((r: { questions: ClarifyQ[] }) => {
@@ -265,9 +258,13 @@ export function WorkspacePage() {
           <button
             onClick={() => setReportFullscreen(!reportFullscreen)}
             className="text-slate-400 hover:text-slate-600 transition-colors"
-            title="全屏"
+            title={reportFullscreen ? '退出全屏' : '全屏'}
           >
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            {reportFullscreen ? (
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="4 8 4 4 8 4"/><polyline points="20 16 20 20 16 20"/><line x1="4" y1="4" x2="9" y2="9"/><line x1="20" y1="20" x2="15" y2="15"/></svg>
+            ) : (
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            )}
           </button>
         </div>
       </header>
