@@ -262,26 +262,12 @@ async function handlePublish() {
         {/* ── Left: Dialogue ── */}
         <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
           {/* Socratic clarification UI */}
-          {mode === 'clarify' && (
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {/* Continuous dialogue: initial question → Socratic Q&A */}
-              {messages.filter(m => m.role === 'user').slice(0, 1).map((m, i) => (
-                <div key={i} className="text-right">
-                  <div className="inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm bg-blue-500 text-white">{m.text}</div>
-                </div>
-              ))}
-              <div className="text-left">
-                <div className="inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm bg-zinc-100 text-zinc-700">
-                  🧭 你好，我是 SimuBuild 战略顾问。在开始之前，我先帮你理清决策问题。
-                </div>
-              </div>
-              {clarifyLoading ? (
-                <div className="flex items-center justify-center py-4">
-                  <div className="w-4 h-4 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
-                </div>
-              ) : clarifyQs.map((q, qi) => (
-                <div key={qi} className="space-y-2">
-                  <div className="text-left">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {/* Clarify phase: show Socratic questions inline */}
+            {mode === 'clarify' && clarifyQs.length > 0 && (
+              <div className="space-y-3">
+                {clarifyQs.map((q, qi) => (
+                  <div key={qi} className="text-left">
                     <div className="inline-block max-w-[90%] rounded-xl px-3 py-2.5 text-sm bg-zinc-100 text-zinc-700">
                       <span className="font-semibold">{qi + 1}. {q.question}</span>
                       <div className="mt-2 space-y-1.5">
@@ -291,18 +277,12 @@ async function handlePublish() {
                             <button
                               key={oi}
                               onClick={() => {
-                                setClarifyPicks(prev => ({ ...prev, [qi]: oi }))
-                                // If all answered, auto-confirm
-                                setTimeout(() => {
-                                  const newPicks = { ...clarifyPicks, [qi]: oi }
-                                  if (Object.keys(newPicks).length >= clarifyQs.length) {
-                                    const answers = clarifyQs.map((qq, ii) => qq.options[newPicks[ii] ?? 0])
-                                    clarifyDecision(id!, answers).then(() => {
-                                      setMessages(prev => prev.filter(m => m.role !== 'user'))
-                                      startEngagement()
-                                    }).catch(() => {})
-                                  }
-                                }, 300)
+                                const newPicks = { ...clarifyPicks, [qi]: oi }
+                                setClarifyPicks(newPicks)
+                                if (Object.keys(newPicks).length >= clarifyQs.length) {
+                                  const answers = clarifyQs.map((qq, ii) => qq.options[newPicks[ii] ?? 0])
+                                  clarifyDecision(id!, answers).then(() => startEngagement()).catch(() => {})
+                                }
                               }}
                               className={`w-full text-left px-3 py-2 rounded-lg text-xs border transition-all ${
                                 sel ? 'border-blue-400 bg-blue-50 text-blue-700 font-medium' : 'border-zinc-200 bg-white text-slate-500 hover:border-zinc-300'
@@ -313,12 +293,15 @@ async function handlePublish() {
                       </div>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {mode !== 'clarify' && (
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                ))}
+                {clarifyLoading && (
+                  <div className="flex items-center gap-2 text-sm text-zinc-400">
+                    <div className="w-3 h-3 border-2 border-zinc-300 border-t-blue-500 rounded-full animate-spin" />
+                    生成问题中...
+                  </div>
+                )}
+              </div>
+            )}
             {messages.map((m, i) => (
               <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
                 {/* Running skill card with spinner */}
@@ -391,29 +374,16 @@ async function handlePublish() {
           </form>
         </div>
 
-        {/* ── Right: Artifacts ── */}
+        {/* ── Right: Active Artifact ── */}
         <div className={`${reportFullscreen ? 'fixed inset-0 z-40 bg-white' : 'flex-1'} flex flex-col bg-zinc-50`}>
           {artifacts.length > 0 ? (
-            <>
-              <div className="flex gap-1 px-4 py-2 border-b border-zinc-200 bg-white overflow-x-auto shrink-0">
-                {artifacts.map((a, i) => (
-                  <button
-                    key={i}
-                    onClick={() => setActiveArtifact(i)}
-                    className={`shrink-0 px-3 py-1.5 rounded text-xs font-medium transition-colors ${
-                      i === activeArtifact ? 'bg-blue-50 text-blue-600' : 'text-zinc-500 hover:bg-zinc-100'
-                    }`}
-                  >📄 {a.title}</button>
-                ))}
-              </div>
-              <div className="flex-1 overflow-auto p-6">
-                {artifacts[activeArtifact]?.type === 'html' ? (
-                  <iframe srcDoc={artifacts[activeArtifact].content} className="w-full h-full border-0" />
-                ) : (
-                  <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: markdownToHtml(artifacts[activeArtifact]?.content || '') }} />
-                )}
-              </div>
-            </>
+            <div className="flex-1 overflow-auto p-6">
+              {artifacts[activeArtifact]?.type === 'html' ? (
+                <iframe srcDoc={artifacts[activeArtifact].content} className="w-full h-full border-0" />
+              ) : (
+                <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: markdownToHtml(artifacts[activeArtifact]?.content || '') }} />
+              )}
+            </div>
           ) : (
             <div className="flex-1 flex items-center justify-center text-zinc-400">
               <div className="text-center"><div className="text-3xl mb-3">📋</div><p className="text-sm">咨询产出物将在这里展示</p></div>
