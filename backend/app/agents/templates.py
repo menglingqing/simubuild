@@ -4,6 +4,8 @@ Each template defines a structured outline that the Coder agent
 uses to generate interactive HTML reports.
 """
 
+import json
+
 TEMPLATES = {
     "tpl_industry_trend": {
         "id": "tpl_industry_trend",
@@ -192,11 +194,31 @@ TEMPLATES = {
 }
 
 
-def select_template(requirement_spec: dict) -> dict:
-    """Select the best matching template based on requirement analysis."""
+async def select_template(requirement_spec: dict) -> dict:
+    """Select the best matching template. Uses LLM for semantic matching,
+    falls back to keyword matching if LLM unavailable."""
     if not requirement_spec:
-        return TEMPLATES["tpl_consumer_insight"]  # default
+        return TEMPLATES["tpl_consumer_insight"]
 
+    # Try LLM-based selection first
+    try:
+        from app.agents.llm import invoke_structured, parse_json_response
+        tpl_list = "\n".join(
+            f"- {t['id']}: {t['name']} — 适用于: {', '.join(t['match_keywords'][:3])}"
+            for t in TEMPLATES.values()
+        )
+        raw = await invoke_structured(
+            system_prompt=f"你是报告模板选择专家。根据用户需求，从以下模板中选择最合适的一个。只返回模板ID。\n{tpl_list}",
+            user_prompt=f"用户需求: {json.dumps(str(requirement_spec)[:2000], ensure_ascii=False)}",
+            temperature=0.1,
+        )
+        tid = raw.strip().strip('"').strip("'")
+        if tid in TEMPLATES:
+            return TEMPLATES[tid]
+    except Exception:
+        pass
+
+    # Fallback: keyword matching with tie-breaking
     text = str(requirement_spec).lower()
     scores = {}
     for tid, tpl in TEMPLATES.items():
@@ -205,7 +227,10 @@ def select_template(requirement_spec: dict) -> dict:
             scores[tid] = score
 
     if scores:
-        best = max(scores, key=scores.get)
+        best_score = max(scores.values())
+        # Tie-break: prefer templates with fewer total keywords (more specific)
+        candidates = [(tid, len(TEMPLATES[tid]["match_keywords"])) for tid, s in scores.items() if s == best_score]
+        best = min(candidates, key=lambda x: x[1])[0]
         return TEMPLATES[best]
 
-    return TEMPLATES["tpl_consumer_insight"]  # default fallback
+    return TEMPLATES["tpl_consumer_insight"]

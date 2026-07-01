@@ -221,7 +221,7 @@ class RecommendationSkill(ConsultingSkill):
 
         # Select the best template based on requirement analysis
         req_spec = state.get("requirement_spec", {})
-        template = select_template(req_spec)
+        template = await select_template(req_spec)
         # Inject template into state so coder can use it
         state["selected_template"] = template
 
