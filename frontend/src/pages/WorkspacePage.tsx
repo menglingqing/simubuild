@@ -361,8 +361,6 @@ async function handlePublish() {
             ))}
             <div ref={messagesEndRef} />
           </div>
-
-          )}
           <form onSubmit={handleChatSubmit} className="border-t border-zinc-200 p-3">
             <input
               value={chatInput}
