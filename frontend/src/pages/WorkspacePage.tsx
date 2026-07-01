@@ -67,7 +67,6 @@ export function WorkspacePage() {
   // ── Socratic clarification ──
   interface ClarifyQ { question: string; options: string[] }
   const [clarifyPicks, setClarifyPicks] = useState<Record<number,number>>({})
-  const [clarifyLoading, setClarifyLoading] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const startedRef = useRef(false)
 
@@ -120,17 +119,11 @@ export function WorkspacePage() {
           { role: 'user', text: p.prompt },
           { role: 'agent', text: '你好，我是 SimuBuild 战略顾问。我先帮你理清这个决策问题。' },
         ])
-        setClarifyLoading(true)
         getClarifyOptions(id, p.prompt).then((r: { questions: ClarifyQ[] }) => {
           const qs = r.questions || []
           if (qs.length) {
-            // Add Socratic questions as interactive agent messages
             setMessages(prev => [...prev, ...qs.map((q, qi) => ({
-              role: 'agent' as const,
-              text: `**${qi + 1}. ${q.question}**`,
-              isClarify: true,
-              clarifyIdx: qi,
-              clarifyOptions: q.options,
+              role: 'agent' as const, text: `${qi + 1}. ${q.question}`, isClarify: true, clarifyIdx: qi, clarifyOptions: q.options,
             } as ChatMsg))])
           } else {
             setMessages(prev => [...prev, { role: 'system' as const, text: '问题已明确，直接开始咨询。' }])
@@ -139,7 +132,7 @@ export function WorkspacePage() {
         }).catch(() => {
           setMessages(prev => [...prev, { role: 'system' as const, text: '问题已明确，直接开始咨询。' }])
           setTimeout(() => startEngagement(), 800)
-        }).finally(() => setClarifyLoading(false))
+        })
       }
     }).catch(() => {
       setMode('clarify')
