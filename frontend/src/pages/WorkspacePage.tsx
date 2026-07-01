@@ -138,10 +138,7 @@ export function WorkspacePage() {
           ]
         }
         setMessages(restoredMsgs)
-        if (!isComplete && nextIdx >= 0) {
-          const nextSkillIdx = nextIdx + 1
-          setTimeout(() => executeSkill(nextSkillIdx, skillOrder), 500)
-        }
+        // Don't auto-run — user should click confirm to continue
       } else {
         // New project — show initial question + Socratic clarification
         setMode('clarify')
