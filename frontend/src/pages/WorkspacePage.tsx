@@ -126,7 +126,7 @@ export function WorkspacePage() {
     if (!id) return
     setMode('planning')
     setBusy(true)
-    setMessages([{ role: 'agent', text: '你好，我是 SimuBuild 战略顾问。我先调用几个工具来分析你的决策问题。' }])
+    setMessages(prev => [...prev, { role: 'agent', text: '好的，决策问题已明确。我现在开始调用工具进行分析。' }])
     try {
       const res = await fetch(`/api/projects/${id}/engage`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({}) })
       if (!res.ok) throw new Error(`Engagement failed: ${res.status}`)
@@ -185,18 +185,7 @@ export function WorkspacePage() {
       setBusy(false)
     }
   }
-
-  // ── Clarify confirm ──
-
-  async function handleClarifyConfirm() {
-    if (!id || clarifyQs.length === 0) return
-    const answers = clarifyQs.map((q, i) => q.options[clarifyPicks[i] ?? 0])
-    try { await clarifyDecision(id, answers) } catch {}
-    setMessages(prev => [...prev, { role: 'system', text: '决策问题已明确，开始咨询。' }])
-    startEngagement()
-  }
-
-  async function handlePublish() {
+async function handlePublish() {
     if (!id || !publishName.trim()) return
     setPublishing(true)
     try { await publishTemplate(id, publishName.trim(), '', []); setShowPublish(false); setPublishName('') }
@@ -274,53 +263,58 @@ export function WorkspacePage() {
         <div className="w-96 shrink-0 border-r border-zinc-200 flex flex-col bg-white">
           {/* Socratic clarification UI */}
           {mode === 'clarify' && (
-            <div className="flex-1 overflow-y-auto p-6 space-y-5">
-              {/* Show initial question */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {/* Continuous dialogue: initial question → Socratic Q&A */}
               {messages.filter(m => m.role === 'user').slice(0, 1).map((m, i) => (
                 <div key={i} className="text-right">
                   <div className="inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm bg-blue-500 text-white">{m.text}</div>
                 </div>
               ))}
-              <div className="text-center">
-                <div className="text-3xl mb-3">🧭</div>
-                <h2 className="text-lg font-bold text-slate-800">先理清决策问题</h2>
-                <p className="text-sm text-slate-400 mt-1">选择最符合你情况的选项</p>
+              <div className="text-left">
+                <div className="inline-block max-w-[85%] rounded-xl px-3 py-2 text-sm bg-zinc-100 text-zinc-700">
+                  🧭 你好，我是 SimuBuild 战略顾问。在开始之前，我先帮你理清决策问题。
+                </div>
               </div>
               {clarifyLoading ? (
-                <div className="flex items-center justify-center py-8">
-                  <div className="w-5 h-5 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
+                <div className="flex items-center justify-center py-4">
+                  <div className="w-4 h-4 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin" />
                 </div>
-              ) : (
-                <>
-                  {clarifyQs.map((q, qi) => (
-                    <div key={qi} className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-600 text-xs font-bold grid place-items-center shrink-0">{qi + 1}</span>
-                        <h3 className="text-sm font-semibold text-slate-700">{q.question}</h3>
-                      </div>
-                      <div className="space-y-1.5 pl-7">
+              ) : clarifyQs.map((q, qi) => (
+                <div key={qi} className="space-y-2">
+                  <div className="text-left">
+                    <div className="inline-block max-w-[90%] rounded-xl px-3 py-2.5 text-sm bg-zinc-100 text-zinc-700">
+                      <span className="font-semibold">{qi + 1}. {q.question}</span>
+                      <div className="mt-2 space-y-1.5">
                         {q.options.map((opt, oi) => {
                           const sel = clarifyPicks[qi] === oi
                           return (
                             <button
                               key={oi}
-                              onClick={() => setClarifyPicks(prev => ({ ...prev, [qi]: oi }))}
-                              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm border transition-all ${
-                                sel ? 'border-blue-400 bg-blue-50 text-blue-700 font-medium' : 'border-zinc-200 bg-white text-slate-600 hover:border-zinc-300'
+                              onClick={() => {
+                                setClarifyPicks(prev => ({ ...prev, [qi]: oi }))
+                                // If all answered, auto-confirm
+                                setTimeout(() => {
+                                  const newPicks = { ...clarifyPicks, [qi]: oi }
+                                  if (Object.keys(newPicks).length >= clarifyQs.length) {
+                                    const answers = clarifyQs.map((qq, ii) => qq.options[newPicks[ii] ?? 0])
+                                    clarifyDecision(id!, answers).then(() => {
+                                      setMessages(prev => prev.filter(m => m.role !== 'user'))
+                                      startEngagement()
+                                    }).catch(() => {})
+                                  }
+                                }, 300)
+                              }}
+                              className={`w-full text-left px-3 py-2 rounded-lg text-xs border transition-all ${
+                                sel ? 'border-blue-400 bg-blue-50 text-blue-700 font-medium' : 'border-zinc-200 bg-white text-slate-500 hover:border-zinc-300'
                               }`}
                             >{opt}</button>
                           )
                         })}
                       </div>
                     </div>
-                  ))}
-                  <button
-                    onClick={handleClarifyConfirm}
-                    disabled={clarifyQs.length === 0 || Object.keys(clarifyPicks).length < clarifyQs.length}
-                    className="w-full py-2.5 bg-[#115cff] text-white rounded-lg font-semibold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-                  >确认，开始咨询</button>
-                </>
-              )}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
           {mode !== 'clarify' && (
