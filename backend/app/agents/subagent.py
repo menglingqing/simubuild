@@ -7,10 +7,7 @@ worker agents spawned on-demand during the research phase.
 """
 
 import asyncio
-import json
 from typing import Callable, Awaitable
-
-from app.agents.llm import invoke_structured, parse_json_response
 
 # ── Persona templates ─────────────────────────────────────
 
@@ -137,6 +134,8 @@ async def _run_one_subagent(
     temperature: float = 0.8,
 ) -> dict:
     """Run a single simulated customer subagent."""
+    from app.agents.llm import invoke_structured, parse_json_response
+
     prompt = SUBAGENT_SYSTEM_PROMPT.format(
         profile=persona.get("profile", ""),
         questions="\n".join(f"{i+1}. {q}" for i, q in enumerate(questions)),
