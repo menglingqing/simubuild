@@ -1,4 +1,8 @@
 import unittest
+import sys
+import types
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
 
 
 class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
@@ -77,3 +81,94 @@ class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(harness["steps"][0]["status"], "pending")
         self.assertEqual(harness["research_events"], [])
         self.assertEqual(harness["customer_sample"], [])
+
+    async def test_run_skill_routes_persona_call_through_demo_customer_source(self):
+        def route_decorator(*args, **kwargs):
+            def decorate(fn):
+                return fn
+            return decorate
+
+        class RouterStub:
+            get = staticmethod(route_decorator)
+            post = staticmethod(route_decorator)
+
+        class BaseModelStub:
+            pass
+
+        database_stub = types.ModuleType("app.db.database")
+        database_stub.get_db = object()
+        database_stub.async_session = lambda: None
+
+        project_service_stub = types.ModuleType("app.services.project_service")
+        project_service_stub.add_conversation = AsyncMock()
+
+        sandbox_manager_stub = types.ModuleType("app.sandbox.manager")
+        sandbox_manager_stub.sandbox_manager = types.SimpleNamespace(
+            _projects_root=Path("/tmp/simubuild-test-projects")
+        )
+
+        dependency_stubs = {
+            "fastapi": types.SimpleNamespace(
+                APIRouter=lambda *args, **kwargs: RouterStub(),
+                Depends=lambda dependency=None: dependency,
+                HTTPException=Exception,
+            ),
+            "pydantic": types.SimpleNamespace(
+                BaseModel=BaseModelStub,
+                Field=lambda default=None, **kwargs: default,
+            ),
+            "sse_starlette": types.ModuleType("sse_starlette"),
+            "sse_starlette.sse": types.SimpleNamespace(EventSourceResponse=lambda generator: generator),
+            "sqlalchemy.ext.asyncio": types.SimpleNamespace(AsyncSession=object),
+            "app.db.database": database_stub,
+            "app.services.project_service": project_service_stub,
+            "app.sandbox.manager": sandbox_manager_stub,
+        }
+        sys.modules.pop("app.api.steps", None)
+        with patch.dict(sys.modules, dependency_stubs):
+            from app.api import steps
+
+        failed_interviews = [
+            {
+                "persona_type": "价格敏感型",
+                "persona_profile": {},
+                "responses": [],
+                "summary": "访谈失败: No module named 'langchain_openai'",
+                "error": "No module named 'langchain_openai'",
+            }
+        ]
+        state = {
+            "project_id": "demo",
+            "user_input": "这条通勤连衣裙应该放在哪个价格带",
+            "requirement_spec": {
+                "category": "通勤连衣裙",
+                "target_customer_scene": {"target_customer": "通勤女性"},
+                "research_questions": ["你会用什么标准判断这条裙子值不值得买？"],
+                "_consulting_harness": {"intent": "price_band_decision"},
+            },
+            "log_messages": [],
+            "status": "created",
+        }
+
+        class AsyncSessionStub:
+            async def __aenter__(self):
+                return object()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        with patch.object(steps, "_load_state", new=AsyncMock(return_value=state)), \
+            patch.object(steps, "_save_state", new=AsyncMock()), \
+            patch.object(steps, "async_session", return_value=AsyncSessionStub()), \
+            patch.object(steps.project_service, "add_conversation", new=AsyncMock()), \
+            patch("app.agents.subagent.dispatch_customer_interviews", new=AsyncMock(return_value=failed_interviews)), \
+            patch("app.agents.customer_source.dispatch_customer_interviews", new=AsyncMock(return_value=failed_interviews)):
+            await steps.run_skill("demo", "Discovery", db=object())
+
+        interviews = state["requirement_spec"]["customer_insights"]["interviews"]
+        self.assertEqual(len(interviews), 1)
+        answer = interviews[0]["responses"][0]["answer"]
+        self.assertIn("通勤连衣裙", answer)
+        self.assertIn("通勤女性", answer)
+        self.assertNotIn("访谈失败", answer)
+        self.assertNotIn("No module named", answer)

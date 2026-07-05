@@ -123,3 +123,21 @@ Ran 4 tests in 0.010s
 
 OK
 ```
+
+## Task 2 route demo customer source fix
+
+Command:
+PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m unittest backend.tests.test_customer_source backend.tests.test_consulting_harness backend.tests.test_merchandise_scoping backend.tests.test_scoping_copy_static
+
+Output:
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.040s
+
+OK
+
+Report:
+- Changed run_skill persona_call to use DemoCustomerSource().interview_customers(...) so langchain_openai import failures are replaced by local fallback customer voices.
+- Built research context from loaded state and requirement_spec/_consulting_harness, including intent, user_input, category, and target_customer when present.
+- Added a focused route-level regression that patches raw dispatch failures and verifies clean Discovery interview answers.
+

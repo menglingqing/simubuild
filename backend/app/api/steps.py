@@ -22,6 +22,33 @@ router = APIRouter(prefix="/api/projects", tags=["steps"])
 STEPS = ["understand", "architect", "generate", "sandbox"]
 
 
+def _build_research_context(state: BuilderState) -> dict:
+    requirement_spec = state.get("requirement_spec") or {}
+    harness = requirement_spec.get("_consulting_harness") or {}
+    merchandise_scope = requirement_spec.get("merchandise_scope") or {}
+    customer_scene = requirement_spec.get("target_customer_scene") or {}
+
+    context = {
+        "intent": harness.get("intent") or requirement_spec.get("intent") or "new_product_opportunity",
+        "user_input": state.get("user_input") or requirement_spec.get("planning_decision") or "",
+    }
+    category = (
+        requirement_spec.get("category")
+        or merchandise_scope.get("category")
+        or merchandise_scope.get("product_range")
+    )
+    if category:
+        context["category"] = category
+    target_customer = (
+        requirement_spec.get("target_customer")
+        or requirement_spec.get("target_user")
+        or customer_scene.get("target_customer")
+    )
+    if target_customer:
+        context["target_customer"] = target_customer
+    return context
+
+
 async def _load_state(project_id: str, db: AsyncSession) -> BuilderState:
     """Reconstruct BuilderState from DB."""
     project = await project_service.get_project(project_id, db)
@@ -416,8 +443,25 @@ async def run_skill(project_id: str, skill_name: str, db: AsyncSession = Depends
     state = await _load_state(project_id, db)
 
     async def persona_call(questions: list[str]) -> list[dict]:
-        from app.agents.subagent import dispatch_customer_interviews
-        return await dispatch_customer_interviews(questions, max_parallel=8)
+        from app.agents.customer_source import DemoCustomerSource
+
+        interviews, research_events = await DemoCustomerSource().interview_customers(
+            _build_research_context(state),
+            questions,
+        )
+        requirement_spec = state.get("requirement_spec") or {}
+        harness = requirement_spec.get("_consulting_harness")
+        if isinstance(harness, dict):
+            harness["research_events"] = [
+                *(harness.get("research_events") or []),
+                *research_events,
+            ]
+            harness["customer_sample"] = [
+                interview.get("persona_profile", {})
+                for interview in interviews
+                if interview.get("persona_profile")
+            ]
+        return interviews
 
     result = await skill.run(state, persona_call=persona_call)
 
