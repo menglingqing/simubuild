@@ -45,6 +45,17 @@ class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(engagement["steps"]), 4)
         self.assertEqual(legacy, [step["skillName"] for step in engagement["steps"]])
 
+    async def test_plan_engagement_uses_catalog_for_evaluation_prompts(self):
+        from app.agents.skills import plan_engagement, plan_engagement_detail
+
+        prompt = "我想评估一款针织新品值不值得做"
+
+        engagement = await plan_engagement_detail(prompt)
+        legacy = await plan_engagement(prompt)
+
+        self.assertEqual(len(engagement["steps"]), 4)
+        self.assertEqual(legacy, [step["skillName"] for step in engagement["steps"]])
+
     def test_harness_state_is_stored_under_requirement_spec(self):
         from app.agents.harness import init_harness_state, get_plan_for_intent
 

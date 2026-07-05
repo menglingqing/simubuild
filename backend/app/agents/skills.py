@@ -260,7 +260,5 @@ async def plan_engagement_detail(user_input: str) -> dict:
 
 async def plan_engagement(user_input: str) -> list[str]:
     """Backward-compatible plan for callers that still expect skill names."""
-    if "评估" in (user_input or ""):
-        return ["Scoping", "Discovery", "CrossExam", "Synthesis", "Recommendation"]
     engagement = await plan_engagement_detail(user_input)
     return [step["skillName"] for step in engagement["steps"]]
