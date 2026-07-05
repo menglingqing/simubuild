@@ -369,17 +369,39 @@ class EngageRequest(BaseModel):
 
 @router.post("/{project_id}/engage")
 async def engage_consultant(project_id: str, req: EngageRequest, db: AsyncSession = Depends(get_db)):
-    """AI consultant plans the engagement. Returns list of skills to execute."""
-    from app.agents.skills import plan_engagement
+    """AI consultant plans the engagement. Returns dynamic steps and legacy plan."""
+    from app.agents.skills import plan_engagement_detail
+    from app.agents.harness import init_harness_state
 
     prompt = req.prompt
-    if not prompt:
-        project = await project_service.get_project(project_id, db)
-        if project:
-            prompt = project.prompt
+    project = await project_service.get_project(project_id, db)
+    if not prompt and project:
+        prompt = project.prompt
 
-    plan = await plan_engagement(prompt)
-    return {"plan": plan, "project_id": project_id}
+    engagement = await plan_engagement_detail(prompt)
+    legacy_plan = [step["skillName"] for step in engagement["steps"]]
+
+    if project:
+        existing_spec = json.loads(project.requirement_spec) if project.requirement_spec else {}
+        state_spec = init_harness_state(existing_spec, engagement)
+        await project_service.update_project_status(
+            project_id=project_id,
+            status=project.status,
+            preview_url=project.preview_url,
+            preview_port=None,
+            requirement_spec=json.dumps(state_spec, ensure_ascii=False),
+            page_blueprint=project.page_blueprint,
+            db=db,
+        )
+
+    return {
+        "plan": legacy_plan,
+        "steps": engagement["steps"],
+        "intent": engagement["intent"],
+        "plan_id": engagement["plan_id"],
+        "plan_title": engagement["plan_title"],
+        "project_id": project_id,
+    }
 
 
 @router.get("/{project_id}/skills/{skill_name}")

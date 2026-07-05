@@ -253,23 +253,14 @@ def list_skills() -> list[ConsultingSkill]:
     return list(_SKILLS.values())
 
 
-async def plan_engagement(user_input: str) -> list[str]:
-    """AI consultant decides which skills to use based on user question type."""
-    from app.agents.llm import invoke_structured, parse_json_response
+async def plan_engagement_detail(user_input: str) -> dict:
+    from app.agents.harness import ConsultingHarness
+    return await ConsultingHarness().plan(user_input)
 
-    try:
-        raw = await invoke_structured(
-            system_prompt="你是战略顾问。判断用户问题需要哪些咨询服务。返回JSON: {\"skills\": [\"Scoping\", \"Discovery\", ...]}\n可用Skills: Scoping, Discovery, CrossExam, Synthesis, Sensitivity, Recommendation, FollowUp",
-            user_prompt=user_input,
-            temperature=0.2,
-        )
-        result = parse_json_response(raw)
-        skills = result.get("skills", [])
-        # Always include Scoping first, Recommendation last
-        if "Scoping" not in skills:
-            skills.insert(0, "Scoping")
-        if "Recommendation" not in skills:
-            skills.append("Recommendation")
-        return [s for s in skills if s in _SKILLS]
-    except Exception:
+
+async def plan_engagement(user_input: str) -> list[str]:
+    """Backward-compatible plan for callers that still expect skill names."""
+    if "评估" in (user_input or ""):
         return ["Scoping", "Discovery", "CrossExam", "Synthesis", "Recommendation"]
+    engagement = await plan_engagement_detail(user_input)
+    return [step["skillName"] for step in engagement["steps"]]
