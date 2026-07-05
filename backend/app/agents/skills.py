@@ -1,6 +1,7 @@
 """Consulting Skills — the AI consultant's toolkit."""
 
 import json
+from html import escape
 from app.agents.consulting import ConsultingSkill, SkillResult
 from app.core.state import BuilderState
 
@@ -53,50 +54,101 @@ class DiscoverySkill(ConsultingSkill):
         if not questions:
             questions = ["您对这个产品/品类的购买意愿如何？", "影响您购买决策的关键因素是什么？", "您认为这个价格合理吗？"]
 
+        harness = req_spec.get("_consulting_harness", {})
+        research_context = {
+            "intent": harness.get("intent", "new_product_opportunity"),
+            "user_input": state.get("user_input", ""),
+            "category": req_spec.get("merchandise_scope", {}).get("category", ""),
+            "target_customer": req_spec.get("target_customer", ""),
+        }
+
         if persona_call:
             interviews = await persona_call(questions)
+            research_events = []
+            total = len(interviews)
+            for index, interview in enumerate(interviews):
+                voice = ""
+                for response in interview.get("responses", []):
+                    if response.get("answer"):
+                        voice = response["answer"]
+                        break
+                research_events.append({
+                    "type": "customer_interview",
+                    "persona": interview.get("persona_type", "仿真顾客"),
+                    "completed": index + 1,
+                    "total": total,
+                    "voice": voice or interview.get("summary", ""),
+                    "analysis_tags": [interview.get("persona_type", "仿真顾客")],
+                    "summary": interview.get("summary", ""),
+                })
         else:
-            from app.agents.subagent import dispatch_customer_interviews
-            interviews = await dispatch_customer_interviews(questions, max_parallel=8)
+            from app.agents.customer_source import DemoCustomerSource
+            interviews, research_events = await DemoCustomerSource().interview_customers(
+                research_context,
+                questions,
+            )
+
+        harness["research_events"] = research_events
+        harness["customer_sample"] = [
+            {
+                "persona": event.get("persona", ""),
+                "summary": event.get("summary", ""),
+                "tags": event.get("analysis_tags", []),
+            }
+            for event in research_events
+        ]
+        req_spec["_consulting_harness"] = harness
 
         ci = req_spec.get("customer_insights", {})
         ci["interviews"] = interviews
         req_spec["customer_insights"] = ci
         state["requirement_spec"] = req_spec
 
-        # Build HTML memo
-        q_html = ''.join(f'<li>{q}</li>' for q in questions)
-        cards = ''
-        for iv in interviews:
-            responses = ''.join(
-                f'<div class="qa"><span class="q">Q: {r.get("question","")}</span><span class="a">{r.get("answer","")}</span></div>'
-                for r in iv.get("responses", [])[:2]
-            )
-            cards += f"""<div class="persona-card">
-<div class="persona-header"><span class="persona-name">{iv.get('persona_type','未知')}</span></div>
-<p class="summary">{iv.get('summary','')}</p>
-{responses}
-</div>"""
+        sample_items = ''.join(
+            f'<div class="sample-card"><strong>{escape(event.get("persona", ""))}</strong><span>{escape(event.get("summary", ""))}</span></div>'
+            for event in research_events
+        )
+        voice_items = ''.join(
+            f'<li><strong>{escape(event.get("persona", ""))}</strong><p>{escape(event.get("voice", ""))}</p></li>'
+            for event in research_events[:6]
+        )
+        tag_counts = {}
+        for event in research_events:
+            for tag in event.get("analysis_tags", []):
+                tag_counts[tag] = tag_counts.get(tag, 0) + 1
+        insight_items = ''.join(
+            f'<li>{escape(tag)}：{count} 位顾客提到或表现出相关信号</li>'
+            for tag, count in sorted(tag_counts.items(), key=lambda item: item[1], reverse=True)[:5]
+        )
+        divergence_items = ''.join(
+            f'<li>{escape(event.get("persona", ""))} 的反馈与其他样本形成差异：{escape(event.get("voice", ""))}</li>'
+            for event in research_events[-2:]
+        )
 
-        content = f"""<div class="artifact">
+        content = f"""<div class="artifact research-panel">
 <style>
-.artifact{{font-family:system-ui,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#1a1a2e}}
-.artifact h2{{font-size:22px;font-weight:700;margin:0 0 20px;color:#111827}}
-.artifact .questions{{background:#f0f4ff;border-radius:10px;padding:14px 18px;margin-bottom:18px}}
-.artifact .questions li{{font-size:14px;color:#374151;padding:4px 0}}
-.artifact .persona-card{{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:12px}}
-.artifact .persona-header{{margin-bottom:8px}}
-.artifact .persona-name{{font-weight:700;font-size:15px;color:#1e40af;background:#eef2ff;padding:3px 10px;border-radius:6px}}
-.artifact .summary{{font-size:14px;color:#6b7280;margin:8px 0;line-height:1.5;font-style:italic}}
-.artifact .qa{{margin-top:8px;font-size:13px}}
-.artifact .qa .q{{display:block;color:#9ca3af;font-size:12px;margin-bottom:2px}}
-.artifact .qa .a{{display:block;color:#374151;line-height:1.5;padding-left:8px;border-left:2px solid #e5e7eb}}
-.artifact .count{{font-size:13px;color:#6b7280;margin-bottom:16px}}
+.artifact{{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:900px;margin:0 auto;padding:28px;color:#202939;background:#fff}}
+.artifact h2{{font-size:26px;font-weight:800;margin:0 0 8px;color:#121926}}
+.artifact .subtitle{{font-size:14px;color:#697586;line-height:1.6;margin:0 0 20px}}
+.artifact .section{{border:1px solid #e4e9f0;border-radius:16px;padding:18px 20px;margin-bottom:14px;background:#fff}}
+.artifact .section h3{{font-size:17px;font-weight:780;color:#303847;margin:0 0 12px}}
+.artifact .sample-grid{{display:grid;grid-template-columns:1fr 1fr;gap:10px}}
+.artifact .sample-card{{display:flex;flex-direction:column;gap:5px;background:#fbfcfe;border:1px solid #edf1f5;border-radius:12px;padding:12px}}
+.artifact .sample-card strong{{font-size:13px;color:#334155}}
+.artifact .sample-card span{{font-size:12px;color:#697586;line-height:1.5}}
+.artifact ul{{list-style:none;padding:0;margin:0;display:grid;gap:9px}}
+.artifact li{{background:#fbfcfe;border:1px solid #edf1f5;border-radius:12px;padding:12px 14px;font-size:14px;color:#364152;line-height:1.55}}
+.artifact li strong{{display:block;color:#111827;margin-bottom:5px}}
+.artifact li p{{margin:0;color:#475467}}
+@media(max-width:720px){{.artifact{{padding:18px}}.artifact .sample-grid{{grid-template-columns:1fr}}}}
 </style>
-<h2>📋 调研发现备忘录</h2>
-<div class="questions"><h3 style="font-size:14px;font-weight:700;color:#4f46e5;margin:0 0 8px">调研问题</h3><ul style="margin:0;padding-left:18px">{q_html}</ul></div>
-<p class="count">👥 受访顾客：{len(interviews)} 位</p>
-{cards}
+<h2>{escape(harness.get("plan_title", "仿真顾客调研"))}</h2>
+<p class="subtitle">本轮调研模拟 {len(interviews)} 位顾客，重点验证商品对象、购买动机、顾虑和企划判断风险。</p>
+<div class="section"><h3>样本结构</h3><div class="sample-grid">{sample_items}</div></div>
+<div class="section"><h3>顾客原声摘录</h3><ul>{voice_items}</ul></div>
+<div class="section"><h3>共性洞察</h3><ul>{insight_items or '<li>当前样本没有形成明显共性，需要追加访谈。</li>'}</ul></div>
+<div class="section"><h3>分歧点</h3><ul>{divergence_items}</ul></div>
+<div class="section"><h3>对企划决策的影响</h3><ul><li>后续分析需要把顾客原声转成商品定位、价格带、卖点表达和开发优先级判断。</li></ul></div>
 </div>"""
         return SkillResult(artifact_title=self.output_artifact, artifact_content=content, state=state, artifact_type="html")
 

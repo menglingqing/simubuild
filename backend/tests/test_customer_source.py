@@ -100,3 +100,42 @@ class DemoCustomerSourceTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("No module named", answer)
             self.assertFalse(event["voice"].startswith("访谈失败"))
             self.assertNotIn("No module named", event["voice"])
+
+
+class DiscoveryArtifactTests(unittest.IsolatedAsyncioTestCase):
+    async def test_discovery_uses_harness_context_and_outputs_research_panel(self):
+        from app.agents.skills import DiscoverySkill
+        from app.core.state import make_initial_state
+
+        state = make_initial_state("proj_research", "我想分析竞品款式", "/tmp/proj_research")
+        state["requirement_spec"] = {
+            "research_questions": ["你为什么会选择竞品？"],
+            "_consulting_harness": {
+                "intent": "competitor_style_analysis",
+                "role": "merchandise_planner",
+                "role_label": "商品企划",
+                "plan_id": "merch_competitor_style_v1",
+                "plan_title": "竞品款式分析",
+                "steps": [],
+                "research_events": [],
+                "customer_sample": [],
+            },
+        }
+
+        async def fake_persona_call(questions):
+            return [{
+                "persona_type": "竞品用户｜价格敏感型",
+                "responses": [{"question": questions[0], "answer": "我会先看竞品，因为它的面料卖点说得更直接。"}],
+                "summary": "愿意比较竞品，关注面料表达和价格。",
+            }]
+
+        result = await DiscoverySkill().run(state, persona_call=fake_persona_call)
+        spec = result.state["requirement_spec"]
+        harness = spec["_consulting_harness"]
+
+        self.assertIn("样本结构", result.artifact_content)
+        self.assertIn("顾客原声摘录", result.artifact_content)
+        self.assertIn("共性洞察", result.artifact_content)
+        self.assertIn("对企划决策的影响", result.artifact_content)
+        self.assertEqual(harness["research_events"][0]["type"], "customer_interview")
+        self.assertIn("竞品用户", harness["research_events"][0]["persona"])
