@@ -156,10 +156,10 @@ class DemoCustomerSource:
         customers = await self.select_customers(context)
         normalized_interviews = []
         events = []
-        total = min(len(interviews), len(customers))
+        total = len(customers)
 
-        for index, interview in enumerate(interviews[:total]):
-            customer = customers[index]
+        for index, customer in enumerate(customers):
+            interview = interviews[index] if index < len(interviews) else {}
             interview = _with_local_fallback(interview, customer, context, questions)
             interview["persona_type"] = customer["persona_type"]
             interview["persona_profile"] = customer

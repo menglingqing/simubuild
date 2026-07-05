@@ -166,7 +166,7 @@ class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
             await steps.run_skill("demo", "Discovery", db=object())
 
         interviews = state["requirement_spec"]["customer_insights"]["interviews"]
-        self.assertEqual(len(interviews), 1)
+        self.assertGreaterEqual(len(interviews), 8)
         answer = interviews[0]["responses"][0]["answer"]
         self.assertIn("通勤连衣裙", answer)
         self.assertIn("通勤女性", answer)

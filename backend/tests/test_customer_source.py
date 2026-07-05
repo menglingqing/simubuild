@@ -66,12 +66,6 @@ class DemoCustomerSourceTests(unittest.IsolatedAsyncioTestCase):
                 "summary": "访谈失败: No module named 'langchain_openai'",
                 "error": "No module named 'langchain_openai'",
             },
-            {
-                "persona_type": "品质优先型",
-                "persona_profile": {},
-                "responses": [{"question": "预算是多少？", "answer": "访谈失败: No module named 'langchain_openai'"}],
-                "summary": "访谈失败: No module named 'langchain_openai'",
-            },
         ]
 
         with patch(
@@ -88,8 +82,8 @@ class DemoCustomerSourceTests(unittest.IsolatedAsyncioTestCase):
                 ["你会用什么标准判断这条裙子值不值得买？"],
             )
 
-        self.assertEqual(len(interviews), 2)
-        self.assertEqual(len(research_events), 2)
+        self.assertGreaterEqual(len(interviews), 8)
+        self.assertEqual(len(research_events), len(interviews))
         self.assertTrue(all(interview.get("responses") for interview in interviews))
         self.assertTrue(all(event["type"] == "customer_interview" for event in research_events))
         for interview, event in zip(interviews, research_events):
