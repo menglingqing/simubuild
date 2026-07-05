@@ -8,6 +8,11 @@ import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
+try:
+    from fastapi import Query
+except ImportError:  # pragma: no cover - supports lightweight test stubs.
+    def Query(default=None, **_kwargs):
+        return default
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 from pydantic import BaseModel, Field
@@ -432,7 +437,12 @@ async def engage_consultant(project_id: str, req: EngageRequest, db: AsyncSessio
 
 
 @router.get("/{project_id}/skills/{skill_name}")
-async def run_skill(project_id: str, skill_name: str, db: AsyncSession = Depends(get_db)):
+async def run_skill(
+    project_id: str,
+    skill_name: str,
+    step_id: str | None = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+):
     """Execute one consulting skill. Returns artifact content."""
     from app.agents.skills import get_skill
 
@@ -474,12 +484,27 @@ async def run_skill(project_id: str, skill_name: str, db: AsyncSession = Depends
             "type": result.artifact_type,
         }
         req["_messages"] = result.state.get("log_messages", [])
+    step_payload = None
+    req = result.state.get("requirement_spec") or {}
+    harness = req.get("_consulting_harness", {})
+    if step_id and harness.get("steps"):
+        for step in harness["steps"]:
+            if step.get("id") == step_id:
+                step["status"] = "done"
+                step["artifactTitle"] = result.artifact_title
+                step["artifactType"] = result.artifact_type
+                step_payload = step
+                break
+        req["_consulting_harness"] = harness
+        result.state["requirement_spec"] = req
     async with async_session() as sdb:
         await _save_state(result.state, sdb)
 
     return {
         "skill": skill_name,
+        "step": step_payload,
         "artifact_title": result.artifact_title,
         "artifact_content": result.artifact_content,
         "artifact_type": result.artifact_type,
+        "research_events": (result.state.get("requirement_spec") or {}).get("_consulting_harness", {}).get("research_events", []),
     }

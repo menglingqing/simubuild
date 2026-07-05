@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { getProject, getClarifyOptions, clarifyDecision, publishTemplate } from '../lib/api'
+import { getProject, getClarifyOptions, clarifyDecision, publishTemplate, type ConsultingStepInstance } from '../lib/api'
 
 const SKILL_LABELS: Record<string, string> = {
   Scoping: '界定问题',
@@ -61,6 +61,7 @@ export function WorkspacePage() {
   const [publishing, setPublishing] = useState(false)
   const [reportFullscreen, setReportFullscreen] = useState(false)
   const [plan, setPlan] = useState<string[]>([])
+  const [steps, setSteps] = useState<ConsultingStepInstance[]>([])
   const [currentSkillIdx, setCurrentSkillIdx] = useState(-1)
   const [chatInput, setChatInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -97,7 +98,9 @@ export function WorkspacePage() {
       if (p.requirement_spec) {
         // Restore saved artifacts from requirement_spec
         const spec = p.requirement_spec
-        const skillOrder = ['Scoping','Discovery','CrossExam','Synthesis','Recommendation']
+        const savedHarness = (spec as any)._consulting_harness
+        const savedSteps: ConsultingStepInstance[] = Array.isArray(savedHarness?.steps) ? savedHarness.steps : []
+        const skillOrder = savedSteps.length ? savedSteps.map(step => step.skillName) : ['Scoping','Discovery','CrossExam','Synthesis','Recommendation']
         const savedArtifacts: Artifact[] = []
         for (const sn of skillOrder) {
           const key = `_artifact_${sn}`
@@ -110,11 +113,13 @@ export function WorkspacePage() {
           savedArtifacts.push({ title: '交互式决策看板', content: (spec as any)._artifacts_html, type: 'html' as const })
         }
 
-        const isComplete = savedArtifacts.length >= skillOrder.length
+        const expectedStepCount = savedSteps.length ? savedSteps.length : skillOrder.length
+        const isComplete = savedArtifacts.length >= expectedStepCount
         const nextIdx = savedArtifacts.length - 1
 
         setMode(isComplete ? 'modifying' : 'executing')
         setPlan(skillOrder)
+        setSteps(savedSteps)
         setCurrentSkillIdx(nextIdx >= 0 ? nextIdx : -1)
         setArtifacts(savedArtifacts)
         if (savedArtifacts.length > 0) {
@@ -177,14 +182,18 @@ export function WorkspacePage() {
       if (!res.ok) throw new Error(`Engagement failed: ${res.status}`)
       const data = await res.json()
       setPlan(data.plan)
+      setSteps(data.steps || [])
       setBusy(false)
       // Auto-start first skill
-      executeSkill(0, data.plan)
+      executeSkill(0, data.plan, data.steps || [])
     } catch { setBusy(false) }
   }
 
-  async function executeSkill(idx: number, skillPlan?: string[]) {
+  async function executeSkill(idx: number, skillPlan?: string[], stepPlan?: ConsultingStepInstance[]) {
     const skills = skillPlan || plan
+    const stepList = stepPlan || steps
+    const step = stepList[idx]
+    const stepLabel = step ? step.label : undefined
     if (idx >= skills.length) {
       setMode('modifying')
       setMessages(prev => [...prev, { role: 'system', text: '咨询完成。你可以在右边查看所有产出物，或在下方继续提问。' }])
@@ -196,15 +205,30 @@ export function WorkspacePage() {
     const skillName = skills[idx]
     setMessages(prev => [...prev, {
       role: 'agent',
-      text: `调用工具：${SKILL_LABELS[skillName] || skillName}`,
+      text: `调用工具：${stepLabel || SKILL_LABELS[skillName] || skillName}`,
       isRunning: true,
       skillName,
     } as ChatMsg])
 
     try {
-      const res = await fetch(`/api/projects/${id}/skills/${skillName}`)
+      const url = step?.id
+        ? `/api/projects/${id}/skills/${skillName}?step_id=${encodeURIComponent(step.id)}`
+        : `/api/projects/${id}/skills/${skillName}`
+      const res = await fetch(url)
       if (!res.ok) throw new Error(`${skillName} failed: ${res.status}`)
       const data = await res.json()
+      if (data.step) {
+        setSteps(prev => prev.map(item => item.id === data.step.id ? data.step : item))
+      }
+      if (Array.isArray(data.research_events) && data.research_events.length > 0) {
+        setMessages(prev => [
+          ...prev,
+          ...data.research_events.slice(0, 3).map((event: any) => ({
+            role: 'agent' as const,
+            text: `访谈 ${event.completed}/${event.total}：${event.persona}\n原声：${event.voice}\n初步标签：${(event.analysis_tags || []).join('、')}`,
+          })),
+        ])
+      }
       setArtifacts(prev => {
         const newArtifacts = [...prev, { title: data.artifact_title, content: data.artifact_content, type: data.artifact_type }]
         setActiveArtifact(newArtifacts.length - 1)
@@ -251,7 +275,7 @@ async function handlePublish() {
 
     if (mode === 'planning') {
       startEngagement()
-    } else if (mode === 'executing' && currentSkillIdx >= 0 && currentSkillIdx < plan.length - 1) {
+    } else if (mode === 'executing' && currentSkillIdx >= 0 && currentSkillIdx < (steps.length || plan.length) - 1) {
       // Resume from where we left off
       executeSkill(currentSkillIdx + 1)
     } else if (mode === 'modifying') {
@@ -285,9 +309,9 @@ async function handlePublish() {
       <header className="border-b border-zinc-200 px-6 py-3 flex items-center justify-between shrink-0">
         <Link to="/" className="text-lg font-bold text-slate-800">SimuBuild</Link>
         <div className="flex items-center gap-3">
-          {mode === 'executing' && plan.length > 0 && (
+          {mode === 'executing' && (steps.length || plan.length) > 0 && (
             <span className="text-xs text-slate-400">
-              {currentSkillIdx + 1}/{plan.length} · {plan[currentSkillIdx]}
+              {currentSkillIdx + 1}/{(steps.length || plan.length)} · {(steps[currentSkillIdx]?.label || plan[currentSkillIdx])}
             </span>
           )}
           <button
@@ -353,11 +377,13 @@ async function handlePublish() {
                   <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-4 h-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-                      <span className="text-sm font-semibold text-blue-700">{SKILL_LABELS[m.skillName||''] || m.text}</span>
+                      <span className="text-sm font-semibold text-blue-700">
+                        {steps.find(step => step.skillName === m.skillName)?.label || SKILL_LABELS[m.skillName||''] || m.text}
+                      </span>
                     </div>
                     <p className="text-xs text-blue-400">正在执行...</p>
                     {m.skillName === 'Discovery' && (
-                      <p className="text-xs text-blue-400 mt-1">并行访谈 8 位仿真顾客...</p>
+                      <p className="text-xs text-blue-400 mt-1">正在访谈 8-10 位动态仿真顾客...</p>
                     )}
                   </div>
                 ) : m.isSkillResult ? (
@@ -378,7 +404,7 @@ async function handlePublish() {
                            }} />
                       <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-zinc-50 to-transparent" />
                     </div>
-                    {mode === 'executing' && !busy && m.artifactIdx === latestResultIdx && (
+                    {mode === 'executing' && !busy && m.artifactIdx === latestResultIdx && currentSkillIdx < (steps.length || plan.length) - 1 && (
                       <button
                         onClick={() => {
                           if (currentSkillIdx >= plan.length - 1) {

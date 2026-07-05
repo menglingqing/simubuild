@@ -207,7 +207,26 @@ export async function getClarifyOptions(projectId: string, prompt: string): Prom
   return res.json()
 }
 
-export async function engageConsultant(projectId: string, prompt?: string): Promise<{ plan: string[] }> {
+export interface ConsultingStepInstance {
+  id: string
+  label: string
+  phase: 'scope' | 'research' | 'analysis' | 'recommendation'
+  status: 'pending' | 'running' | 'done' | 'error'
+  skillName: string
+  artifactTitle?: string
+  artifactType?: 'html' | 'markdown' | 'json'
+}
+
+export interface ConsultingEngagement {
+  plan: string[]
+  steps: ConsultingStepInstance[]
+  intent: string
+  plan_id: string
+  plan_title: string
+  project_id: string
+}
+
+export async function engageConsultant(projectId: string, prompt?: string): Promise<ConsultingEngagement> {
   const res = await fetch(`${BASE}/projects/${projectId}/engage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
