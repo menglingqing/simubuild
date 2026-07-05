@@ -8,6 +8,11 @@ export interface Project {
   preview_url?: string
   requirement_spec?: Record<string, any>
   page_blueprint?: Record<string, any>
+  conversations?: {
+    role: 'user' | 'agent' | 'system'
+    content: string
+    created_at?: string
+  }[]
   created_at?: string
   updated_at?: string
 }
@@ -103,6 +108,14 @@ export async function uninstallItem(id: string): Promise<{ status: string }> {
   const res = await fetch(`${BASE}/marketplace/items/${id}/install`, { method: 'DELETE' })
   if (!res.ok) throw new Error('Failed to uninstall')
   return res.json()
+}
+
+export async function deleteMarketplaceItem(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/marketplace/items/${id}`, { method: 'DELETE' })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.detail?.message || err.message || '删除失败')
+  }
 }
 
 export async function listInstalledAgents(): Promise<{ agent_id: string; version: string }[]> {
@@ -236,10 +249,13 @@ export async function engageConsultant(projectId: string, prompt?: string): Prom
   return res.json()
 }
 
-export async function runSkill(projectId: string, skillName: string): Promise<{
-  skill: string; artifact_title: string; artifact_content: string; artifact_type: string
+export async function runSkill(projectId: string, skillName: string, stepId?: string): Promise<{
+  skill: string; artifact_title: string; artifact_content: string; artifact_type: string; step?: ConsultingStepInstance; research_events?: any[]
 }> {
-  const res = await fetch(`${BASE}/projects/${projectId}/skills/${skillName}`)
+  const sp = new URLSearchParams()
+  if (stepId) sp.set('step_id', stepId)
+  const query = sp.toString()
+  const res = await fetch(`${BASE}/projects/${projectId}/skills/${skillName}${query ? `?${query}` : ''}`)
   if (!res.ok) throw new Error('Skill failed')
   return res.json()
 }

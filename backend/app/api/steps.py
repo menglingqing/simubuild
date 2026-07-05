@@ -76,14 +76,16 @@ async def _load_state(project_id: str, db: AsyncSession) -> BuilderState:
                 except Exception:
                     pass
 
+    requirement_spec = json.loads(project.requirement_spec) if project.requirement_spec else None
+
     return {
         "project_id": project_id,
         "user_input": project.prompt,
         "messages": [],
-        "requirement_spec": json.loads(project.requirement_spec) if project.requirement_spec else None,
+        "requirement_spec": requirement_spec,
         "page_blueprint": json.loads(project.page_blueprint) if project.page_blueprint else None,
         "generated_files": generated_files or None,
-        "modification_request": None,
+        "modification_request": requirement_spec.get("_latest_feedback") if requirement_spec else None,
         "modified_files": None,
         "status": project.status,
         "current_node": "",
@@ -92,6 +94,8 @@ async def _load_state(project_id: str, db: AsyncSession) -> BuilderState:
         "error": None,
         "iteration_count": 0,
         "log_messages": [],
+        "active_agents": None,
+        "feedback_chain": [],
     }
 
 
@@ -497,8 +501,16 @@ async def run_skill(
                 break
         req["_consulting_harness"] = harness
         result.state["requirement_spec"] = req
+    if skill_name == "Recommendation" and result.artifact_content:
+        result.state["status"] = "done"
     async with async_session() as sdb:
         await _save_state(result.state, sdb)
+        await project_service.add_conversation(
+            project_id,
+            "agent",
+            f"{skill_name}:{result.artifact_title}",
+            sdb,
+        )
 
     return {
         "skill": skill_name,
@@ -506,5 +518,5 @@ async def run_skill(
         "artifact_title": result.artifact_title,
         "artifact_content": result.artifact_content,
         "artifact_type": result.artifact_type,
-        "research_events": (result.state.get("requirement_spec") or {}).get("_consulting_harness", {}).get("research_events", []),
+        "research_events": (result.state.get("requirement_spec") or {}).get("_consulting_harness", {}).get("research_events", []) if skill_name == "Discovery" else [],
     }

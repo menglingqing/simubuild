@@ -60,6 +60,60 @@ class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(engagement["steps"]), 4)
         self.assertEqual(legacy, [step["skillName"] for step in engagement["steps"]])
 
+    async def test_scoping_preserves_harness_steps_for_step_completion(self):
+        from app.agents.harness import get_plan_for_intent
+        from app.agents.skills import ScopingSkill
+
+        steps = get_plan_for_intent("price_band_decision")["steps"]
+        state = {
+            "project_id": "demo",
+            "user_input": "这条连衣裙应该放在哪个价格带",
+            "requirement_spec": {
+                "core_problem": "判断价格带",
+                "_consulting_harness": {
+                    "intent": "price_band_decision",
+                    "plan_id": "merch_price_band_v1",
+                    "plan_title": "价格带判断",
+                    "steps": steps,
+                    "research_events": [{"type": "existing"}],
+                    "customer_sample": [{"persona": "existing"}],
+                },
+            },
+            "log_messages": [],
+            "status": "created",
+        }
+        analyst_state = {
+            **state,
+            "requirement_spec": {
+                "product_type": "商品企划咨询",
+                "target_user": "通勤女性",
+                "core_problem": "判断价格带",
+                "research_questions": ["价格是否合理？"],
+            },
+        }
+
+        analyst_stub = types.ModuleType("app.agents.analyst")
+        analyst_stub.run_analyst = AsyncMock(return_value=analyst_state)
+
+        with patch.dict(sys.modules, {"app.agents.analyst": analyst_stub}):
+            result = await ScopingSkill().run(state)
+
+        harness = result.state["requirement_spec"]["_consulting_harness"]
+        self.assertEqual(harness["steps"], steps)
+        self.assertEqual(harness["research_events"], [{"type": "existing"}])
+        self.assertEqual(harness["customer_sample"], [{"persona": "existing"}])
+
+        scope_step_id = steps[0]["id"]
+        step_payload = None
+        for step in harness["steps"]:
+            if step["id"] == scope_step_id:
+                step["status"] = "done"
+                step_payload = step
+                break
+
+        self.assertIsNotNone(step_payload)
+        self.assertEqual(step_payload["status"], "done")
+
     def test_harness_state_is_stored_under_requirement_spec(self):
         from app.agents.harness import init_harness_state, get_plan_for_intent
 
