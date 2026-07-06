@@ -182,6 +182,32 @@ class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules, dependency_stubs):
             from app.api import steps
 
+        requirement_spec = {
+            "_consulting_harness": {
+                "steps": [
+                    {"id": "scope_price", "skillName": "Scoping"},
+                    {"id": "research_price", "skillName": "Discovery"},
+                ],
+            },
+        }
+        self.assertEqual(
+            steps._get_harness_step_for_skill(requirement_spec, "research_price", "Discovery")["id"],
+            "research_price",
+        )
+        with self.assertRaises(ValueError):
+            steps._get_harness_step_for_skill(requirement_spec, "research_price", "Scoping")
+        marked = steps._mark_harness_step(
+            requirement_spec,
+            "research_price",
+            "done",
+            {"title": "价格感知调研", "type": "html"},
+        )
+        self.assertEqual(marked["status"], "done")
+        self.assertEqual(marked["artifactTitle"], "价格感知调研")
+        self.assertEqual(marked["artifactType"], "html")
+        errored = steps._mark_harness_step(requirement_spec, "research_price", "error")
+        self.assertEqual(errored["status"], "error")
+
         failed_interviews = [
             {
                 "persona_type": "价格敏感型",

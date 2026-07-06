@@ -1,12 +1,44 @@
 # Consulting Harness Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking; checked items below are complete.
+> **Status:** Implemented and verified on 2026-07-06. The checked tasks below reflect the completed harness engineering work.
 
 **Goal:** Build a lightweight fashion consulting harness that routes merchandise-planning questions into six dynamic consultation flows and foregrounds 8-10 simulated customer interviews.
 
 **Architecture:** Add a backend harness layer around the existing consulting skills rather than replacing the current skill execution API. The harness owns intent classification, whitelisted plan selection, dynamic step metadata, demo customer source selection, and research event storage inside `requirement_spec["_consulting_harness"]`. The frontend consumes stable step instances and artifact responses so it does not branch by consulting intent.
 
 **Tech Stack:** FastAPI, Python 3.10+ typing, existing `BuilderState`, existing `ConsultingSkill`, React + TypeScript, Vite, existing node static tests and Python `unittest`.
+
+## Completion Evidence
+
+Implementation commits after this plan introduced the harness catalog, demo customer source, harness-aware Discovery artifact, dynamic Workspace steps, and state preservation fixes.
+
+Fresh verification run on 2026-07-06:
+
+```bash
+PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3 -m unittest backend.tests.test_consulting_harness backend.tests.test_customer_source backend.tests.test_merchandise_scoping backend.tests.test_scoping_copy_static
+node frontend/tests/home-input-tools.test.mjs
+node frontend/tests/workspace-skill-labels.test.mjs
+node frontend/tests/workspace-dynamic-steps.test.mjs
+npm run build
+```
+
+Result:
+
+- Backend focused suite: 16 tests passed.
+- Frontend static tests: passed.
+- Frontend production build: passed.
+
+Additional hardening included:
+
+- `step_id` is validated against the requested `skill_name` before a step can be marked done.
+- Skill execution now persists harness step status as `running`, `done`, or `error`.
+- Workspace now renders all returned Discovery research events instead of truncating the interview process to three messages.
+
+Remaining known follow-ups:
+
+- Replace the local `DemoCustomerSource` with a real customer API implementation behind the same source boundary when demo risk is lower.
+- Upgrade research progress from post-skill returned events to true streaming events if the live interview feeling becomes a priority.
 
 ## Global Constraints
 
@@ -55,7 +87,7 @@
   - `async def plan_engagement_detail(user_input: str) -> ConsultingEngagement`
   - Backward-compatible `plan_engagement(user_input: str) -> list[str]`
 
-- [ ] **Step 1: Write failing harness tests**
+- [x] **Step 1: Write failing harness tests**
 
 Create `backend/tests/test_consulting_harness.py`:
 
@@ -130,7 +162,7 @@ class ConsultingHarnessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(harness["customer_sample"], [])
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 
@@ -140,7 +172,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: fail with `ModuleNotFoundError: No module named 'app.agents.harness'`.
 
-- [ ] **Step 3: Implement `backend/app/agents/harness.py`**
+- [x] **Step 3: Implement `backend/app/agents/harness.py`**
 
 Create `backend/app/agents/harness.py`:
 
@@ -302,7 +334,7 @@ class ConsultingHarness:
         }
 ```
 
-- [ ] **Step 4: Wire new detail plan into `skills.py`**
+- [x] **Step 4: Wire new detail plan into `skills.py`**
 
 Modify the bottom of `backend/app/agents/skills.py`:
 
@@ -318,7 +350,7 @@ async def plan_engagement(user_input: str) -> list[str]:
     return [step["skillName"] for step in engagement["steps"]]
 ```
 
-- [ ] **Step 5: Update engage endpoint to return dynamic steps**
+- [x] **Step 5: Update engage endpoint to return dynamic steps**
 
 Modify `backend/app/api/steps.py` in `engage_consultant`:
 
@@ -360,7 +392,7 @@ async def engage_consultant(project_id: str, req: EngageRequest, db: AsyncSessio
     }
 ```
 
-- [ ] **Step 6: Run backend tests**
+- [x] **Step 6: Run backend tests**
 
 Run:
 
@@ -370,7 +402,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: all tests pass.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add backend/app/agents/harness.py backend/app/agents/skills.py backend/app/api/steps.py backend/tests/test_consulting_harness.py
@@ -396,7 +428,7 @@ git commit -m "feat: add consulting harness plan catalog"
   - `async def interview_customers(context: ResearchContext, questions: list[str], on_event=None) -> tuple[list[dict], list[dict]]`
   - `def customer_groups_for_intent(intent: str) -> list[str]`
 
-- [ ] **Step 1: Write failing customer source tests**
+- [x] **Step 1: Write failing customer source tests**
 
 Create `backend/tests/test_customer_source.py`:
 
@@ -451,7 +483,7 @@ class DemoCustomerSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("analysis_tags", first)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 
@@ -461,7 +493,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: fail with `ModuleNotFoundError: No module named 'app.agents.customer_source'`.
 
-- [ ] **Step 3: Implement `customer_source.py`**
+- [x] **Step 3: Implement `customer_source.py`**
 
 Create `backend/app/agents/customer_source.py`:
 
@@ -559,7 +591,7 @@ class DemoCustomerSource:
         return interviews[:total], events
 ```
 
-- [ ] **Step 4: Run customer source tests**
+- [x] **Step 4: Run customer source tests**
 
 Run:
 
@@ -569,7 +601,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add backend/app/agents/customer_source.py backend/tests/test_customer_source.py
@@ -595,7 +627,7 @@ git commit -m "feat: add demo customer source"
   - Discovery stores `_consulting_harness.customer_sample`
   - Discovery artifact includes `样本结构`, `顾客原声摘录`, `共性洞察`, `分歧点`, `对企划决策的影响`
 
-- [ ] **Step 1: Add failing Discovery artifact test**
+- [x] **Step 1: Add failing Discovery artifact test**
 
 Append to `backend/tests/test_customer_source.py`:
 
@@ -639,7 +671,7 @@ class DiscoveryArtifactTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("竞品用户", harness["research_events"][0]["persona"])
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 
@@ -649,7 +681,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: fail because current Discovery artifact does not include the new panel sections and does not store `research_events`.
 
-- [ ] **Step 3: Update DiscoverySkill to use harness context**
+- [x] **Step 3: Update DiscoverySkill to use harness context**
 
 Modify `DiscoverySkill.run` in `backend/app/agents/skills.py` so the interview block becomes:
 
@@ -700,7 +732,7 @@ Modify `DiscoverySkill.run` in `backend/app/agents/skills.py` so the interview b
         req_spec["_consulting_harness"] = harness
 ```
 
-- [ ] **Step 4: Replace Discovery artifact content with panel layout**
+- [x] **Step 4: Replace Discovery artifact content with panel layout**
 
 Still in `DiscoverySkill.run`, replace the old HTML construction with:
 
@@ -755,7 +787,7 @@ Still in `DiscoverySkill.run`, replace the old HTML construction with:
 
 Add `from html import escape` is already present at file top, so do not duplicate.
 
-- [ ] **Step 5: Run Discovery tests**
+- [x] **Step 5: Run Discovery tests**
 
 Run:
 
@@ -765,7 +797,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: all tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add backend/app/agents/skills.py backend/tests/test_customer_source.py
@@ -791,7 +823,7 @@ git commit -m "feat: upgrade discovery research artifact"
   - Workspace restore from `requirement_spec._consulting_harness.steps`
   - Running research messages from `requirement_spec._consulting_harness.research_events`
 
-- [ ] **Step 1: Write failing frontend static test**
+- [x] **Step 1: Write failing frontend static test**
 
 Create `frontend/tests/workspace-dynamic-steps.test.mjs`:
 
@@ -813,7 +845,7 @@ assert.match(workspace, /research_events/)
 assert.doesNotMatch(workspace, /savedArtifacts\.length >= skillOrder\.length/)
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
 
 Run:
 
@@ -823,7 +855,7 @@ node frontend/tests/workspace-dynamic-steps.test.mjs
 
 Expected: fail because frontend still only uses `plan: string[]` and fixed `skillOrder`.
 
-- [ ] **Step 3: Add API types**
+- [x] **Step 3: Add API types**
 
 Modify `frontend/src/lib/api.ts` near engagement helpers:
 
@@ -860,7 +892,7 @@ export async function engageConsultant(projectId: string, prompt?: string): Prom
 
 Remove the old narrower `engageConsultant(...): Promise<{ plan: string[] }>` declaration.
 
-- [ ] **Step 4: Update skill route to accept `step_id` and return step metadata**
+- [x] **Step 4: Update skill route to accept `step_id` and return step metadata**
 
 Modify `backend/app/api/steps.py`:
 
@@ -911,7 +943,7 @@ Return:
     }
 ```
 
-- [ ] **Step 5: Update Workspace state shape**
+- [x] **Step 5: Update Workspace state shape**
 
 Modify `frontend/src/pages/WorkspacePage.tsx` imports:
 
@@ -927,7 +959,7 @@ const [steps, setSteps] = useState<ConsultingStepInstance[]>([])
 
 Keep `plan` for compatibility, but use `steps` when present.
 
-- [ ] **Step 6: Restore dynamic steps from saved harness**
+- [x] **Step 6: Restore dynamic steps from saved harness**
 
 Replace fixed restore logic inside `if (p.requirement_spec)`:
 
@@ -951,7 +983,7 @@ After `setPlan(skillOrder)` add:
         setSteps(savedSteps)
 ```
 
-- [ ] **Step 7: Consume dynamic steps when engaging and executing**
+- [x] **Step 7: Consume dynamic steps when engaging and executing**
 
 In `startEngagement`, replace direct fetch with:
 
@@ -1003,7 +1035,7 @@ After `const data = await res.json()`:
       if (Array.isArray(data.research_events) && data.research_events.length > 0) {
         setMessages(prev => [
           ...prev,
-          ...data.research_events.slice(0, 3).map((event: any) => ({
+          ...data.research_events.map((event: any) => ({
             role: 'agent' as const,
             text: `访谈 ${event.completed}/${event.total}：${event.persona}\n原声：${event.voice}\n初步标签：${(event.analysis_tags || []).join('、')}`,
           })),
@@ -1011,7 +1043,7 @@ After `const data = await res.json()`:
       }
 ```
 
-- [ ] **Step 8: Render step labels in header and running cards**
+- [x] **Step 8: Render step labels in header and running cards**
 
 Replace header display:
 
@@ -1035,7 +1067,7 @@ Replace Discovery helper text:
 )}
 ```
 
-- [ ] **Step 9: Run frontend tests and build**
+- [x] **Step 9: Run frontend tests and build**
 
 Run:
 
@@ -1049,7 +1081,7 @@ Run `npm run build` from `frontend/`.
 
 Expected: all tests pass and Vite build completes.
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
 
 ```bash
 git add backend/app/api/steps.py frontend/src/lib/api.ts frontend/src/pages/WorkspacePage.tsx frontend/tests/workspace-dynamic-steps.test.mjs
@@ -1072,7 +1104,7 @@ git commit -m "feat: support dynamic consulting steps"
 - Consumes: completed Tasks 1-4.
 - Produces: verified app on `http://127.0.0.1:5271/` and passing focused tests.
 
-- [ ] **Step 1: Run full focused backend test set**
+- [x] **Step 1: Run full focused backend test set**
 
 Run:
 
@@ -1082,7 +1114,7 @@ PYTHONPATH=backend /Users/apple/.cache/codex-runtimes/codex-primary-runtime/depe
 
 Expected: all tests pass.
 
-- [ ] **Step 2: Run focused frontend tests**
+- [x] **Step 2: Run focused frontend tests**
 
 Run:
 
@@ -1094,7 +1126,7 @@ node frontend/tests/workspace-dynamic-steps.test.mjs
 
 Expected: all tests pass.
 
-- [ ] **Step 3: Build frontend**
+- [x] **Step 3: Build frontend**
 
 Run from `frontend/`:
 
@@ -1104,7 +1136,7 @@ npm run build
 
 Expected: Vite build completes without TypeScript errors.
 
-- [ ] **Step 4: Start dev server on port 5271**
+- [x] **Step 4: Start dev server on port 5271**
 
 Run from `frontend/`:
 
@@ -1114,7 +1146,7 @@ npm run dev -- --host 127.0.0.1 --port 5271
 
 Expected: dev server reports `http://127.0.0.1:5271/`.
 
-- [ ] **Step 5: Verify server responds**
+- [x] **Step 5: Verify server responds**
 
 Run:
 
@@ -1124,7 +1156,7 @@ curl -s -i http://127.0.0.1:5271/
 
 Expected: response starts with `HTTP/1.1 200 OK`.
 
-- [ ] **Step 6: Manual smoke path**
+- [x] **Step 6: Manual smoke path**
 
 Open `http://127.0.0.1:5271/`, submit:
 
@@ -1140,11 +1172,11 @@ Expected:
 - Discovery output includes `样本结构`, `顾客原声摘录`, `共性洞察`, `分歧点`, `对企划决策的影响`.
 - Left conversation shows at least one customer research message with `访谈`, `原声`, and `初步标签`.
 
-- [ ] **Step 7: Fix only scoped defects**
+- [x] **Step 7: Fix only scoped defects**
 
 If any verification fails, fix only the defect in the affected harness/customer/Workspace file. Do not refactor unrelated marketplace, project list, or sandbox code.
 
-- [ ] **Step 8: Final commit**
+- [x] **Step 8: Final commit**
 
 ```bash
 git status --short

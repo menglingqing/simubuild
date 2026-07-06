@@ -1,263 +1,224 @@
-import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
-import { createProject, listProjects, deleteProject, type Project } from '../lib/api'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  ArrowRight,
+  ArrowUp,
+  ClipboardList,
+  Database,
+  Gem,
+  Mic,
+  PenLine,
+  ScanSearch,
+  Sparkles,
+  Target,
+  TrendingUp,
+  type LucideIcon,
+} from 'lucide-react'
+import { createProject, listDatasets, listMarketplaceItems, type Dataset, type MarketplaceItem } from '../lib/api'
+import fashionStudioBg from '../assets/plm-fashion-studio-bg.png'
 
-const QUICK_STARTS = [
-  { bg: '#fff0e6', color: '#ff7a1a', title: '品类投入决策',
-    prompt: '下季度针织品类是否值得加大投入？请先调研仿真顾客对该品类的购买意愿、价格敏感度和款式偏好',
-    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg> },
-  { bg: '#f2e9ff', color: '#9b4dff', title: '爆款基因研判',
-    prompt: '最近卖爆的几款商品，基因还在不在？让仿真顾客告诉你他们的复购意愿和感知价值变化',
-    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg> },
-  { bg: '#e8fff2', color: '#14c878', title: '定价策略评估',
-    prompt: '新款连衣裙定价 399 还是 499？用仿真顾客调研不同价格带的购买转化率、感知性价比和竞品对比',
-    svg: <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg> },
+const SERVICES: Array<{ icon: LucideIcon; label: string }> = [
+  { icon: Sparkles, label: '新品值不值得做' },
+  { icon: ClipboardList, label: '为什么卖不动' },
+  { icon: TrendingUp, label: '爆款能否复用' },
+  { icon: Target, label: '客群到底是谁' },
+  { icon: Gem, label: '价格带怎么定' },
+  { icon: PenLine, label: '竞品机会在哪' },
 ]
 
-const STREAM_ITEMS = [
-  { time: '19:02', text: '北区A3店：短外套试穿 +3，爆款机信号增强' },
-  { time: '19:05', text: '南区B2店：高意向未成交 +2，承接风险信号上升' },
-  { time: '19:09', text: '会员触达：晚间邀约打开率 41%，复购窗口信号增强' },
-  { time: '19:12', text: '北区A1店：半裙连带成交 +1，套装信号增强' },
-  { time: '19:12', text: '北区A1店：织褶M柱实冷%，基款信号增强' },
-  { time: '19:23', text: '直播间：爆款连衣裙点击率 +12%，热度上升' },
-  { time: '19:20', text: '北区A2店：新客占比 28%，拉新良好' },
-  { time: '19:27', text: '南区B3店：退货率异常波动，建议效率关注' },
-  { time: '19:31', text: '北区A6店：会员复购率 +6%，客粘性提升' },
+const SERVICE_PROMPTS: Record<string, string> = {
+  新品值不值得做: '我想判断一个服装新品方向是否值得做。请帮我从目标客群、穿着场景、品类机会、价格带、核心卖点和开发优先级来分析。',
+  为什么卖不动: '我想分析一款服装为什么有兴趣但转化不理想。请帮我判断问题可能出在客群匹配、穿着场景、价格带、卖点表达、竞品替代还是上市节奏。',
+  爆款能否复用: '我想复盘一个服装爆款还能不能在下一季继续复用。请帮我判断它的爆款原因、可复用元素、过季风险、客群变化和下一季调整方向。',
+  客群到底是谁: '我想明确某个服装品类的目标客群到底是谁。请帮我拆解她们的年龄阶段、生活方式、穿着场景、审美偏好、价格敏感度和购买决策因素。',
+  价格带怎么定: '我想判断一款服装应该放在哪个价格带。请帮我分析目标客群的价格接受度、竞品价格锚点、品质感知、利润空间和可能的转化风险。',
+  竞品机会在哪: '我想分析服装竞品款式，找到我们可以切入的机会。请帮我对比竞品定位、款式结构、面料细节、价格带、用户评价、卖点表达和差异化机会。',
+}
+
+const QUICK_TEMPLATE_DISPLAYS: Array<{
+  icon: LucideIcon
+  title: string
+  desc: string
+  prompt: string
+}> = [
+  {
+    icon: Sparkles,
+    title: '新品企划模板',
+    desc: '新品开发判断与企划路径',
+    prompt: '我想做一份服装新品企划咨询。请基于我描述的新品方向，帮我判断目标客群、穿着场景、品类机会、价格带、核心卖点、开发优先级和上市验证方式。',
+  },
+  {
+    icon: TrendingUp,
+    title: '爆款复盘模板',
+    desc: '爆款共性与复用方向',
+    prompt: '我想复盘一个服装爆款。请基于我描述的爆款情况，帮我分析爆款原因、目标客群、穿着场景、价格带、卖点表达、生命周期和下一季可复用策略。',
+  },
+  {
+    icon: ScanSearch,
+    title: '竞品款式分析',
+    desc: '竞品卖点与机会缺口',
+    prompt: '我想分析服装竞品款式，找到我们可以切入的机会。请帮我对比竞品定位、款式结构、面料细节、价格带、用户评价、卖点表达和差异化机会。',
+  },
 ]
+
+function getQuickTemplateDisplay(index: number) {
+  return QUICK_TEMPLATE_DISPLAYS[index % QUICK_TEMPLATE_DISPLAYS.length]
+}
 
 export function HomePage() {
   const navigate = useNavigate()
   const [prompt, setPrompt] = useState('')
   const [loading, setLoading] = useState(false)
-  const [projects, setProjects] = useState<Project[]>([])
-  const [projectsLoading, setProjectsLoading] = useState(true)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [deletingLoading, setDeletingLoading] = useState(false)
+  const [quickTemplates, setQuickTemplates] = useState<MarketplaceItem[]>([])
+  const [datasets, setDatasets] = useState<Dataset[]>([])
+  const [selectedDatasetId, setSelectedDatasetId] = useState('')
 
   useEffect(() => {
-    listProjects().then(setProjects).catch(() => {}).finally(() => setProjectsLoading(false))
+    listMarketplaceItems({ type: 'template', sort: 'installs' })
+      .then(items => setQuickTemplates(items.slice(0, 3)))
+      .catch(() => setQuickTemplates([]))
+    listDatasets()
+      .then(items => setDatasets(items))
+      .catch(() => setDatasets([]))
   }, [])
 
+  function handleTemplatePrompt(index: number) {
+    setPrompt(getQuickTemplateDisplay(index).prompt)
+  }
+
   async function handleGenerate() {
-    if (!prompt.trim() || prompt.trim().length < 5) return
+    const requestPrompt = prompt.trim()
+    if (requestPrompt.length < 5) return
     setLoading(true)
     try {
-      const { project_id } = await createProject(prompt.trim())
+      const { project_id } = await createProject(requestPrompt, selectedDatasetId)
       navigate(`/projects/${project_id}/workspace`)
-    } catch { alert('创建失败，请重试') }
-    finally { setLoading(false) }
+    } catch {
+      alert('创建失败，请重试')
+    } finally {
+      setLoading(false)
+    }
   }
-
-  async function handleDeleteClick(id: string) {
-    setDeletingId(id)
-  }
-
-  async function handleDeleteConfirm() {
-    if (!deletingId) return
-    setDeletingLoading(true)
-    try {
-      await deleteProject(deletingId)
-      setProjects(prev => prev.filter(p => p.id !== deletingId))
-    } catch { alert('删除失败') }
-    finally { setDeletingLoading(false); setDeletingId(null) }
-  }
-
-  function handleQuickStart(p: string) { setPrompt(p) }
 
   return (
-    <div className="grid grid-cols-[minmax(680px,1fr)_352px] gap-8 p-8 pr-6 h-full">
-      {/* ── Left Column ── */}
-      <div className="min-w-0 overflow-y-auto">
-        {/* Hero */}
-        <section className="relative overflow-hidden min-h-[382px] pt-14 px-4">
-          {/* SVG Art */}
-          <svg className="absolute top-0 right-6 -z-0 w-[430px] h-[260px] opacity-90" viewBox="0 0 520 300" fill="none" aria-hidden="true">
-            <defs>
-              <linearGradient id="hg1" x1="40" x2="420" y1="60" y2="240">
-                <stop stopColor="#e8f0ff" /><stop offset="1" stopColor="#c9d8ff" />
-              </linearGradient>
-              <linearGradient id="hg2" x1="250" x2="410" y1="40" y2="190">
-                <stop stopColor="#a5bcff" /><stop offset="1" stopColor="#f0e9ff" />
-              </linearGradient>
-              <filter id="hblur" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="6" />
-              </filter>
-            </defs>
-            <path d="M280 40l150 76v172l-150-76V40z" fill="url(#hg2)" opacity=".72" />
-            <path d="M318 88l72 38v92l-72-38V88z" fill="#fff" opacity=".52" />
-            <path d="M80 120l112 56v112L80 232V120z" fill="url(#hg1)" opacity=".72" />
-            <path d="M132 102l116 58v122l-116-58V102z" fill="#dfe8ff" opacity=".74" />
-            <circle cx="230" cy="118" r="10" fill="#8757ff" filter="url(#hblur)" />
-            <circle cx="368" cy="82" r="8" fill="#7dabff" />
-            <circle cx="138" cy="64" r="8" fill="#b899ff" />
-            <path d="M366 94c24 5 30 12 35 36 5-24 12-31 36-36-24-5-31-12-36-36-5 24-11 31-35 36z" fill="#9a49ff" />
-          </svg>
+    <div className="relative min-h-full overflow-hidden bg-[#f6f0e6]">
+      <img
+        src={fashionStudioBg}
+        alt=""
+        className="absolute inset-0 h-full w-full object-cover"
+        aria-hidden="true"
+      />
+      <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(250,244,235,0.18),rgba(255,252,246,0.34)_42%,rgba(246,238,226,0.12))]" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_55%_42%,rgba(255,255,255,0.44),rgba(255,255,255,0.08)_42%,rgba(214,195,164,0.2)_100%)]" />
 
-          <h1 className="text-[30px] font-bold tracking-[-0.04em] text-slate-800">先调研，再决策</h1>
-          <p className="mt-3.5 text-[17px] text-[#405074]">在做出业务判断之前，让仿真顾客帮你完成消费者调研</p>
+      <section className="relative z-10 mx-auto flex min-h-screen max-w-[1260px] flex-col items-center justify-center px-8 pb-16 pt-8">
+        <div className="w-full max-w-[980px] rounded-[22px] border border-white/70 bg-white/80 px-11 py-12 shadow-[0_34px_90px_rgba(61,48,30,0.18)] backdrop-blur-2xl">
+          <div className="text-center">
+            <h1 className="text-[42px] font-semibold leading-[1.12] tracking-[-0.06em] text-[#191815]">
+              今天想研究什么？
+            </h1>
+            <p className="mt-4 text-[17px] leading-7 tracking-[-0.01em] text-[#77716a]">
+              告诉 PLM 你的目标，我们来拆解路径
+            </p>
+          </div>
 
-          {/* Prompt Card */}
-          <div className="relative max-w-[860px] mt-9 p-[18px_22px_22px] border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)]">
-            <h2 className="mb-3.5 text-base font-semibold text-slate-700">你要做什么决策？</h2>
+          <div className="mt-8 overflow-hidden rounded-[15px] border border-[#d8d1c7] bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
             <textarea
               value={prompt}
-              onChange={e => setPrompt(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleGenerate() } }}
-              placeholder="例如：下季度是否应该加大针织品类的投入？让仿真顾客帮你做消费决策调研"
+              onChange={event => setPrompt(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey) {
+                  event.preventDefault()
+                  handleGenerate()
+                }
+              }}
+              placeholder="Ask PLM"
               rows={4}
-              className="w-full resize-none p-[18px] border border-[#dce5f4] rounded-lg outline-none bg-white/70 text-[#354263] text-[15px] font-inherit placeholder:text-slate-300 focus:border-blue-300 transition-colors"
+              className="block min-h-[104px] w-full resize-none bg-transparent px-6 py-5 text-[17px] leading-7 text-[#24221f] outline-none placeholder:text-[#b9b2aa]"
             />
-            <div className="flex items-center justify-end mt-3.5">
+
+            <div className="flex items-center justify-end gap-3 px-4 pb-4">
               <button
-                onClick={handleGenerate}
-                disabled={loading || prompt.trim().length < 5}
-                className="inline-flex items-center gap-2 h-[42px] px-5 rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                type="button"
+                className="grid h-11 w-11 place-items-center rounded-full border border-[#ded7cc] bg-white/70 text-[#625d55] shadow-[0_10px_24px_rgba(61,48,30,0.06)] transition hover:bg-white hover:text-[#25221e] active:scale-[0.98]"
+                aria-label="语音输入"
               >
-                {loading ? '发送中...' : <><svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> 发送</>}
+                <Mic size={19} strokeWidth={1.9} />
+              </button>
+              <button
+                type="button"
+                onClick={handleGenerate}
+                disabled={loading}
+                className="grid h-11 w-11 place-items-center rounded-full bg-[#7f8060] text-[22px] text-white shadow-[0_12px_28px_rgba(74,75,50,0.2)] transition hover:bg-[#5f6045] disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label="开始咨询"
+              >
+                {loading ? <ScanSearch size={19} className="animate-pulse" /> : <ArrowUp size={21} strokeWidth={2.1} />}
               </button>
             </div>
           </div>
-        </section>
 
-        {/* Quick Start */}
-        <section className="mt-9">
-          <h2 className="mb-3.5 text-base font-semibold text-slate-700">快速开始</h2>
-          <div className="grid grid-cols-3 gap-3.5">
-            {QUICK_STARTS.map(qs => (
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            {SERVICES.map(({ icon: Icon, label }) => (
               <button
-                key={qs.title}
-                onClick={() => handleQuickStart(qs.prompt)}
-                className="grid grid-cols-[56px_1fr_18px] gap-3.5 items-center min-h-[136px] p-[22px_18px] border border-[#e3eaf7] rounded-[10px] bg-white/80 text-left hover:shadow-md transition-shadow"
+                key={label}
+                type="button"
+                onClick={() => setPrompt(SERVICE_PROMPTS[label])}
+                className="flex h-10 items-center gap-2 rounded-[11px] border border-[#ded7cc] bg-white/76 px-4 text-[14px] font-medium tracking-[-0.01em] text-[#4f4a43] transition hover:border-[#d7b36c] hover:bg-[#fff3d9] hover:text-[#3c321d] hover:shadow-[0_8px_20px_rgba(187,131,29,0.08)] active:scale-[0.99]"
               >
-                <div className="grid place-items-center w-14 h-14 rounded-full" style={{ background: qs.bg, color: qs.color }}>{qs.svg}</div>
-                <div><h3 className="mb-1.5 text-[17px] font-semibold text-slate-800">{qs.title}</h3><p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{qs.prompt.slice(0, 50)}...</p></div>
-                <svg className="w-5 h-5 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                <Icon size={16} strokeWidth={1.9} className="text-[#7b7b5b]" />
+                {label}
               </button>
             ))}
           </div>
-        </section>
 
-        {/* Recent Projects */}
-        <section className="mt-9">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-base font-semibold text-slate-700">最近项目</h2>
-            <Link to="/projects" className="text-sm font-bold text-[#075bff]">查看全部 →</Link>
-          </div>
-          {projectsLoading ? (
-            <div className="text-center py-12">
-              <div className="w-5 h-5 border-2 border-slate-300 border-t-blue-500 rounded-full animate-spin mx-auto" />
-            </div>
-          ) : projects.length === 0 ? (
-            <div className="text-center py-16">
-              <div className="text-3xl mb-3">🚀</div>
-              <p className="text-sm text-slate-500">还没有项目</p>
-              <p className="text-xs text-slate-400 mt-1">在上方输入需求，创建你的第一个 AI 应用</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3.5">
-              {projects.map(p => (
-                <div key={p.id} className="flex items-center justify-between min-h-[92px] p-[18px_22px] border border-[#e3eaf7] rounded-lg bg-white/80 hover:shadow-sm transition-shadow">
-                  <div className="min-w-0 flex-1 mr-3">
-                    <h3 className="mb-2 text-[15px] font-semibold text-slate-700 truncate">{p.name}</h3>
-                    <p className="text-[13px] text-slate-400">
-                      <span className={`font-extrabold text-xs mr-2 ${p.status === 'done' ? 'text-[#04b95f]' : p.status === 'error' ? 'text-red-500' : 'text-[#ff8a00]'}`}>
-                        {p.status}
-                      </span>
-                      {p.updated_at && new Date(p.updated_at).toLocaleString('zh-CN')}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Link
-                      to={`/projects/${p.id}/workspace`}
-                      className="inline-flex items-center justify-center px-3 h-[36px] rounded-lg bg-[#f5f7fb] text-slate-700 font-bold text-xs hover:bg-slate-100 transition-colors"
-                    >
-                      {p.status === 'done' ? '预览' : '继续'}
-                    </Link>
-                    <button onClick={() => handleDeleteClick(p.id)} className="p-1.5 text-slate-300 hover:text-red-400 hover:bg-red-50 rounded-lg transition-colors" title="删除">
-                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="3 6 5 6 21 6" /><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" /><line x1="10" y1="11" x2="10" y2="17" /><line x1="14" y1="11" x2="14" y2="17" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
+          <div className="mt-5 flex items-center justify-center gap-3 text-sm">
+            <span className="inline-flex items-center gap-2 text-[#6f695f]">
+              <Database size={16} className="text-[#7b7b5b]" />
+              业务数据
+            </span>
+            <select
+              value={selectedDatasetId}
+              onChange={event => setSelectedDatasetId(event.target.value)}
+              className="h-9 max-w-[360px] rounded-[9px] border border-[#ded7cc] bg-white/78 px-3 text-sm font-medium text-[#4f4a43] outline-none transition hover:border-[#d7b36c] focus:border-[#caa24d]"
+            >
+              <option value="">未选择，使用仿真顾客咨询</option>
+              {datasets.map(dataset => (
+                <option key={dataset.id} value={dataset.id}>
+                  {dataset.name}（{dataset.table_count}张表）
+                </option>
               ))}
-            </div>
-          )}
-        </section>
-      </div>
-
-      {/* ── Right Panel: Stream ── */}
-      <aside className="h-full overflow-hidden p-6 border border-[#e3eaf7] rounded-[10px] bg-white/80 backdrop-blur-xl shadow-[0_18px_50px_rgba(53,88,153,0.12)] flex flex-col">
-        <div className="flex items-center gap-3 pb-3.5 shrink-0">
-          <div className="grid place-items-center w-8 h-8 rounded-full bg-blue-50 text-[#1f6bff]">
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          </div>
-          <h2 className="text-[17px] font-semibold text-slate-700">数据回流</h2>
-          <span className="ml-auto text-xs text-[#00b76b]">● 实时更新</span>
-        </div>
-
-        {/* Marquee container */}
-        <div className="flex-1 overflow-hidden relative">
-          <style>{`
-            @keyframes marquee-up { 0% { transform: translateY(0) } 100% { transform: translateY(-50%) } }
-            .marquee-track { animation: marquee-up 20s linear infinite; }
-            .marquee-track:hover { animation-play-state: paused; }
-          `}</style>
-          <div className="marquee-track">
-            <div className="grid gap-2.5 mb-2.5">
-              {STREAM_ITEMS.map((item, i) => (
-                <div key={i} className="grid grid-cols-[56px_1fr] gap-3.5 items-start min-h-[74px] p-4 rounded-[10px] bg-gradient-to-br from-white/80 to-[#f6faff]/85">
-                  <span className="text-sm text-[#075bff]">
-                    <i className="inline-block w-[7px] h-[7px] mr-1.5 rounded-full bg-[#2f76ff] shadow-[0_0_0_4px_rgba(47,118,255,0.12)]" />
-                    {item.time}
-                  </span>
-                  <p className="text-sm text-[#243453] leading-relaxed">{item.text}</p>
-                </div>
-              ))}
-            </div>
-            {/* Duplicate for seamless loop */}
-            <div className="grid gap-2.5">
-              {STREAM_ITEMS.map((item, i) => (
-                <div key={`dup-${i}`} className="grid grid-cols-[56px_1fr] gap-3.5 items-start min-h-[74px] p-4 rounded-[10px] bg-gradient-to-br from-white/80 to-[#f6faff]/85">
-                  <span className="text-sm text-[#075bff]">
-                    <i className="inline-block w-[7px] h-[7px] mr-1.5 rounded-full bg-[#2f76ff] shadow-[0_0_0_4px_rgba(47,118,255,0.12)]" />
-                    {item.time}
-                  </span>
-                  <p className="text-sm text-[#243453] leading-relaxed">{item.text}</p>
-                </div>
-              ))}
-            </div>
+            </select>
           </div>
         </div>
 
-        {/* Pager dots */}
-        <div className="flex justify-center gap-1 pt-3.5 shrink-0">
-          <span className="w-[18px] h-[7px] rounded-full bg-[#1f6bff]" />
-          <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
-          <span className="w-[7px] h-[7px] rounded-full bg-[#cdd9ee]" />
-        </div>
-      </aside>
-      {/* Data source selector modal */}
-      
-
-      {/* Delete confirmation modal */}
-      {deletingId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setDeletingId(null)} />
-          <div className="relative bg-white border border-zinc-200 rounded-xl p-6 w-80 shadow-2xl">
-            <h3 className="text-sm font-medium text-zinc-800 mb-2">确认删除</h3>
-            <p className="text-sm text-zinc-400 mb-6">将永久删除该项目，包括所有生成的文件和预览容器。此操作不可撤销。</p>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setDeletingId(null)} disabled={deletingLoading} className="px-4 py-2 text-xs text-zinc-500 hover:text-zinc-700">取消</button>
-              <button onClick={handleDeleteConfirm} disabled={deletingLoading} className="px-4 py-2 text-xs bg-red-600 text-white rounded-lg hover:bg-red-500 disabled:opacity-50">
-                {deletingLoading ? '删除中...' : '确认删除'}
-              </button>
-            </div>
+        {quickTemplates.length > 0 && (
+          <div className="mt-8 grid w-full max-w-[980px] grid-cols-3 gap-3">
+            {quickTemplates.map((template, index) => {
+              const display = getQuickTemplateDisplay(index)
+              const TemplateIcon = display.icon
+              return (
+            <button
+              key={template.id}
+              type="button"
+              onClick={() => handleTemplatePrompt(index)}
+              className="group flex min-h-[132px] items-center gap-5 rounded-[16px] border border-white/72 bg-white/76 p-6 text-left shadow-[0_18px_50px_rgba(61,48,30,0.12)] backdrop-blur-2xl transition hover:-translate-y-0.5 hover:bg-white"
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[13px] bg-[#f1eee7] text-[24px] text-[#727257]">
+                <TemplateIcon size={23} strokeWidth={1.75} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-semibold tracking-[-0.03em] text-[#24221f]">{display.title}</span>
+                <span className="mt-2 block line-clamp-1 text-[13px] leading-5 text-[#7c766e]">{display.desc}</span>
+              </span>
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#efede8] text-[18px] text-[#5d574e] transition group-hover:bg-[#24221f] group-hover:text-white">
+                <ArrowRight size={17} strokeWidth={1.9} />
+              </span>
+            </button>
+              )
+            })}
           </div>
-        </div>
-      )}
+        )}
+      </section>
     </div>
   )
 }

@@ -11,6 +11,7 @@ from app.db.database import get_db
 from app.db.models import MarketplaceItem, AgentInstall, Project
 from app.agents.registry import get_registry, reload_registry
 from app.services import project_service
+from app.services.marketplace_deletions import remember_deleted_marketplace_id
 
 router = APIRouter(prefix="/api/marketplace", tags=["marketplace"])
 
@@ -111,6 +112,32 @@ async def uninstall_item(item_id: str, db: AsyncSession = Depends(get_db)):
     return {"status": "uninstalled", "item_id": item_id}
 
 
+@router.delete("/items/{item_id}")
+async def delete_item(item_id: str, db: AsyncSession = Depends(get_db)):
+    """Physically delete a marketplace item."""
+    result = await db.execute(
+        select(MarketplaceItem).where(MarketplaceItem.id == item_id)
+    )
+    item = result.scalar_one_or_none()
+    if not item:
+        raise HTTPException(status_code=404, detail={"message": "未找到该模板"})
+
+    installs = await db.execute(
+        select(AgentInstall).where(AgentInstall.agent_id == item_id)
+    )
+    for install in installs.scalars().all():
+        await db.delete(install)
+
+    await db.delete(item)
+    await db.commit()
+    remember_deleted_marketplace_id(item_id)
+
+    if item.type == "agent":
+        reload_registry()
+
+    return {"status": "deleted", "item_id": item_id}
+
+
 # ── Installed Agents ─────────────────────────────────────
 
 @router.get("/installed")
@@ -159,7 +186,9 @@ async def publish_template(req: PublishRequest, db: AsyncSession = Depends(get_d
     project = await project_service.get_project(req.project_id, db)
     if not project:
         raise HTTPException(status_code=404, detail={"message": "项目不存在"})
-    if not project.preview_url:
+    requirement_spec = json.loads(project.requirement_spec) if project.requirement_spec else {}
+    final_artifact = requirement_spec.get("_artifact_Recommendation") or requirement_spec.get("_artifacts_html")
+    if not project.preview_url and not final_artifact:
         raise HTTPException(status_code=400, detail={"message": "项目尚未完成生成，无法发布"})
 
     # Check if already published
@@ -168,15 +197,22 @@ async def publish_template(req: PublishRequest, db: AsyncSession = Depends(get_d
             MarketplaceItem.schema_json.ilike(f"%{req.project_id}%")
         )
     )
-    if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail={"message": "该项目已发布过"})
+    existing_item = existing.scalar_one_or_none()
+    if existing_item:
+        return {
+            "status": "already_published",
+            "item_id": existing_item.id,
+            "review_status": (json.loads(existing_item.schema_json or "{}").get("status") or "pending_review"),
+            "message": "该项目已发布过，已为你保留现有模板",
+        }
 
     item_id = f"template_{uuid.uuid4().hex[:8]}"
     schema_data = {
         "source_project_id": req.project_id,
         "prompt": project.prompt,
-        "requirement_spec": json.loads(project.requirement_spec) if project.requirement_spec else None,
+        "requirement_spec": requirement_spec or None,
         "page_blueprint": json.loads(project.page_blueprint) if project.page_blueprint else None,
+        "artifact": final_artifact,
         "status": "pending_review",
     }
 

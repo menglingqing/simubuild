@@ -17,6 +17,7 @@ async def create_project(prompt: str, db: AsyncSession, data_source_id: str | No
     db.add(project)
     await db.commit()
     await db.refresh(project)
+    await add_conversation(project.id, "user", prompt, db)
 
     # Create project directory
     project_dir = Path.home() / "simubuild" / "projects" / project.id
@@ -35,6 +36,15 @@ async def list_projects(db: AsyncSession) -> list[Project]:
 async def get_project(project_id: str, db: AsyncSession) -> Project | None:
     result = await db.execute(select(Project).where(Project.id == project_id))
     return result.scalar_one_or_none()
+
+
+async def list_conversations(project_id: str, db: AsyncSession) -> list[Conversation]:
+    result = await db.execute(
+        select(Conversation)
+        .where(Conversation.project_id == project_id)
+        .order_by(Conversation.created_at.asc(), Conversation.id.asc())
+    )
+    return list(result.scalars().all())
 
 
 async def update_project_status(

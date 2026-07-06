@@ -193,6 +193,139 @@ TEMPLATES = {
     },
 }
 
+THREE_LAYER_MODULES = {
+    "tpl_industry_trend": {
+        "insights": ["行业核心结论", "关键趋势洞察", "老板关注的机会判断", "行业风险判断", "决策优先级"],
+        "actions": ["品类行动建议", "人群行动建议", "风格行动建议", "价格带行动建议", "渠道行动建议"],
+        "evidence": ["行业数据", "消费者证据", "竞品证据", "因果链", "证据强度"],
+    },
+    "tpl_consumer_insight": {
+        "insights": ["消费者核心结论", "购买动机洞察", "消费变化洞察", "经营启示", "机会判断"],
+        "actions": ["人群运营建议", "商品企划建议", "设计方向建议", "内容表达建议", "渠道触达建议"],
+        "evidence": ["用户调研证据", "仿真顾客原声", "行为数据", "决策因子", "因果链"],
+    },
+    "tpl_category_trend": {
+        "insights": ["品类核心结论", "品类增长洞察", "品类风格洞察", "投入判断", "风险判断"],
+        "actions": ["品类结构建议", "商品方向建议", "价格带建议", "人群和场景建议", "上新建议"],
+        "evidence": ["品类数据", "商品证据", "用户原声", "竞品证据", "因果链"],
+    },
+    "tpl_platform_trend": {
+        "insights": ["平台核心结论", "人群洞察", "品类洞察", "内容洞察", "平台机会"],
+        "actions": ["平台商品建议", "内容方向建议", "价格带建议", "人群运营建议", "节点建议"],
+        "evidence": ["平台数据", "搜索证据", "内容证据", "用户原声", "因果链"],
+    },
+    "tpl_design_trend": {
+        "insights": ["设计趋势核心结论", "风格洞察", "色彩洞察", "廓形/面料/细节洞察", "商业判断"],
+        "actions": ["设计方向建议", "品类落地建议", "风格组合建议", "商品分层建议", "小单测试建议"],
+        "evidence": ["趋势来源", "商品表现证据", "用户反馈证据", "竞品设计证据", "证据强度"],
+    },
+    "tpl_color_trend": {
+        "insights": ["色彩趋势核心结论", "色彩情绪洞察", "核心色判断", "品类应用机会", "风险色判断"],
+        "actions": ["主色应用建议", "辅助色建议", "品类配色建议", "渠道视觉建议", "测试色建议"],
+        "evidence": ["色彩趋势来源", "销售数据证据", "内容热度证据", "用户评价证据", "证据强度"],
+    },
+    "tpl_fabric_trend": {
+        "insights": ["面料趋势核心结论", "触感需求洞察", "功能需求洞察", "环保/高级感洞察", "商业落地判断"],
+        "actions": ["核心面料建议", "品类应用建议", "风格应用建议", "成本与供应建议", "测试建议"],
+        "evidence": ["面料数据", "用户触感反馈", "商品表现证据", "供应链证据", "风险反证"],
+    },
+    "tpl_competitive": {
+        "insights": ["竞品核心结论", "定位差异洞察", "商品结构洞察", "价格带洞察", "差异化机会"],
+        "actions": ["可学习动作", "可避开动作", "商品策略建议", "价格策略建议", "内容策略建议"],
+        "evidence": ["竞品商品证据", "价格证据", "渠道证据", "内容证据", "因果链"],
+    },
+    "tpl_hot_product": {
+        "insights": ["爆款核心结论", "爆款共性洞察", "卖点洞察", "用户评价洞察", "可复制判断"],
+        "actions": ["选款建议", "设计复制建议", "价格建议", "内容表达建议", "生命周期运营建议"],
+        "evidence": ["爆款商品数据", "用户评价证据", "卖点证据", "内容证据", "反证与风险"],
+    },
+    "tpl_brand_diagnosis": {
+        "insights": ["品牌诊断结论", "定位问题洞察", "商品问题洞察", "用户问题洞察", "优先改善方向"],
+        "actions": ["定位改善建议", "商品改善建议", "价格改善建议", "渠道改善建议", "内容改善建议"],
+        "evidence": ["经营指标", "用户反馈", "商品结构证据", "渠道证据", "反证与风险"],
+    },
+    "tpl_quarterly_review": {
+        "insights": ["季度核心结论", "目标完成洞察", "增长亮点", "主要问题", "下季度机会"],
+        "actions": ["品类调整建议", "商品调整建议", "价格调整建议", "渠道调整建议", "复盘机制建议"],
+        "evidence": ["销售表现数据", "品类表现数据", "商品表现证据", "用户表现证据", "问题因果链"],
+    },
+    "tpl_annual_strategy": {
+        "insights": ["年度核心结论", "外部环境洞察", "内部经营洞察", "年度机会判断", "关键挑战"],
+        "actions": ["品牌策略", "商品策略", "价格策略", "渠道策略", "年度行动计划"],
+        "evidence": ["行业证据", "经营回顾证据", "品牌定位证据", "机会矩阵", "风险预案证据"],
+    },
+}
+
+EVIDENCE_CHAIN_METHODOLOGY = {
+    "name": "顾客行为证据链",
+    "scientific_anchors": [
+        "计划行为理论：态度、主观规范、感知行为控制共同影响行为意向",
+        "COM-B：能力、机会、动机共同构成行为发生条件",
+        "Means-End Chain：商品属性经过结果感知连接到个人价值",
+        "Jobs To Be Done：用消费者要完成的任务解释选择行为",
+        "主题分析：从访谈和留言中编码主题，而不是只罗列原文",
+        "因果回路/系统动力学：把行为因子之间的增强或抑制关系画成链路",
+        "弱信号与情景规划：把早期信号转成可验证的趋势假设",
+    ],
+    "required_chain": [
+        "顾客证据卡：匿名顾客、年龄/生命周期、地域或会员层级、顾客留言、已购商品、商品相关度",
+        "行为因子编码：消费观、决策观、场景观、购买倾向、核心偏好、决策红线",
+        "属性-结果-价值链：商品属性 -> 用户感知结果 -> 深层价值",
+        "行为意向链：态度/规范/控制或能力/机会/动机 -> 购买意向 -> 购买/放弃行为",
+        "场景推导：通勤、社交、出游、职场、家庭、直播冲动等具体场景",
+        "趋势判断：增强信号、减弱信号、反证、待验证数据",
+    ],
+}
+
+
+def _apply_three_layer_architecture() -> None:
+    """Normalize all fashion consulting templates to the uploaded three-layer master."""
+    for tid, template in TEMPLATES.items():
+        modules = THREE_LAYER_MODULES.get(tid)
+        if not modules:
+            continue
+        template["architecture"] = "服装咨询报告三层母版"
+        template["interaction_model"] = {
+            "primary": "三层切换",
+            "secondary": "左侧锚点目录",
+            "widgets": ["结论指标卡", "行动优先级矩阵", "顾客证据链", "因果链路图", "趋势假设卡"],
+        }
+        template["evidence_methodology"] = EVIDENCE_CHAIN_METHODOLOGY
+        template["structure"] = [
+            {
+                "layer": "第一层",
+                "section": "结论和洞察点",
+                "audience": "老板、CEO、品牌负责人、商品负责人",
+                "fields": modules["insights"],
+                "chart": "scorecards",
+            },
+            {
+                "layer": "第二层",
+                "section": "行动建议方向",
+                "audience": "商品企划、设计师、运营、电商、内容团队",
+                "fields": modules["actions"],
+                "chart": "matrix",
+            },
+            {
+                "layer": "第三层",
+                "section": "证据溯源",
+                "audience": "商品研究、数据分析、用户研究、复盘团队",
+                "fields": [
+                    "顾客证据链",
+                    "行为因子编码",
+                    "属性-结果-价值链",
+                    "关系/因果链",
+                    "场景推导",
+                    "趋势判断与反证",
+                    *modules["evidence"],
+                ],
+                "chart": "evidence_chain",
+            },
+        ]
+
+
+_apply_three_layer_architecture()
+
 
 async def select_template(requirement_spec: dict) -> dict:
     """Select the best matching template. Uses LLM for semantic matching,
@@ -204,7 +337,7 @@ async def select_template(requirement_spec: dict) -> dict:
     try:
         from app.agents.llm import invoke_structured, parse_json_response
         tpl_list = "\n".join(
-            f"- {t['id']}: {t['name']} — 适用于: {', '.join(t['match_keywords'][:3])}"
+            f"- {t['id']}: {t['name']}，适用于: {', '.join(t['match_keywords'][:3])}"
             for t in TEMPLATES.values()
         )
         raw = await invoke_structured(

@@ -159,7 +159,7 @@ class DiscoverySkill(ConsultingSkill):
     description = "派 8 位仿真顾客并行访谈，收集原声和决策因子"
     input_fields = ["requirement_spec"]
     output_fields = ["requirement_spec"]
-    output_artifact = "调研发现备忘录"
+    output_artifact = "访谈记录"
 
     async def run(self, state, persona_call=None):
         req_spec = state.get("requirement_spec", {})
@@ -179,7 +179,7 @@ class DiscoverySkill(ConsultingSkill):
         state["requirement_spec"] = req_spec
 
         # Build memo
-        lines = ["## 调研发现备忘录\n", f"### 调研问题\n"]
+        lines = ["## 访谈记录\n", f"### 调研问题\n"]
         for q in questions:
             lines.append(f"- {q}")
         lines.append(f"\n### 受访顾客：{len(interviews)} 位\n")

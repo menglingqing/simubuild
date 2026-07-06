@@ -16,5 +16,6 @@ assert.match(workspace, /const savedHarness = \(spec as any\)\._consulting_harne
 assert.match(workspace, /setSteps\(data\.steps \|\|/)
 assert.match(workspace, /step\.label/)
 assert.match(workspace, /skillName === 'Discovery' && Array\.isArray\(data\.research_events\)/)
+assert.doesNotMatch(workspace, /research_events\.slice\(0, 3\)/)
 assert.doesNotMatch(workspace, /savedArtifacts\.length >= skillOrder\.length/)
 assert.doesNotMatch(workspace, /\/5\)/)

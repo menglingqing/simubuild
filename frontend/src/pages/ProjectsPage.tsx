@@ -10,21 +10,22 @@ const STATUS_TABS = [
 ] as const
 
 const STATUS_STYLE: Record<string, string> = {
-  created: 'bg-slate-100 text-slate-500',
-  analyzing: 'bg-orange-50 text-[#ff8a00]',
-  architecting: 'bg-orange-50 text-[#ff8a00]',
-  coding: 'bg-blue-50 text-blue-600',
-  running: 'bg-purple-50 text-purple-600',
-  done: 'bg-emerald-50 text-[#04b95f]',
+  created: 'bg-[#f4f2ee] text-[#68625b]',
+  analyzing: 'bg-[#fff7e8] text-[#8c6a1f]',
+  architecting: 'bg-[#fff7e8] text-[#8c6a1f]',
+  coding: 'bg-[#fff7e8] text-[#8c6a1f]',
+  running: 'bg-[#fff7e8] text-[#8c6a1f]',
+  done: 'bg-[#ecf8ef] text-[#2b7a3f]',
   error: 'bg-red-50 text-red-500',
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  created: '创建',
+  created: '已创建',
   analyzing: '需求分析中',
   architecting: '页面架构中',
   coding: '代码生成中',
   running: '沙箱启动中',
+  modifying: '调整中',
   done: '已完成',
   error: '异常',
 }
@@ -44,7 +45,7 @@ export function ProjectsPage() {
   const filtered = projects.filter(p => {
     if (filter && p.status !== filter) {
       // "分析中" includes analyzing/architecting/coding/running
-      if (filter === 'analyzing' && !['analyzing', 'architecting', 'coding', 'running'].includes(p.status)) return false
+      if (filter === 'analyzing' && !['analyzing', 'architecting', 'coding', 'running', 'modifying'].includes(p.status)) return false
       if (filter !== 'analyzing') return false
     }
     if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false
@@ -67,12 +68,12 @@ export function ProjectsPage() {
       <div className="shrink-0 px-8 pt-8 pb-4">
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-slate-800">我的项目</h1>
-            <p className="text-sm text-slate-400 mt-1">管理和查看所有 AI 生成的项目</p>
+            <h1 className="text-2xl font-semibold tracking-[-0.03em] text-[#242321]">项目</h1>
+            <p className="text-sm text-[#8c8780] mt-1">按服装业务问题沉淀连续咨询、证据和交付物</p>
           </div>
           <Link
             to="/"
-            className="inline-flex items-center gap-2 h-[42px] px-5 rounded-lg bg-[#115cff] text-white font-bold text-sm shadow-[0_8px_18px_rgba(17,92,255,0.2)] hover:bg-blue-700 transition-colors"
+            className="inline-flex items-center gap-2 h-[42px] px-5 rounded-lg bg-[#242321] text-white font-semibold text-sm hover:bg-black transition-colors"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             新建项目
@@ -87,7 +88,7 @@ export function ProjectsPage() {
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="搜索项目名称..."
-              className="w-full pl-9 pr-4 py-2.5 border border-[#e3eaf7] rounded-lg text-sm bg-white/80 text-slate-700 placeholder:text-slate-300 focus:outline-none focus:border-blue-300"
+              className="w-full pl-9 pr-4 py-2.5 border border-[#e8e4dc] rounded-lg text-sm bg-white text-[#2b2926] placeholder:text-[#b4aea6] focus:outline-none focus:border-[#d8c9a8]"
             />
           </div>
           <div className="flex gap-1.5">
@@ -97,8 +98,8 @@ export function ProjectsPage() {
                 onClick={() => setFilter(tab.key)}
                 className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
                   filter === tab.key
-                    ? 'bg-[#115cff] text-white'
-                    : 'bg-white/80 text-slate-500 hover:bg-slate-100'
+                    ? 'bg-[#242321] text-white'
+                    : 'bg-white text-[#68625b] hover:bg-[#fbfaf8]'
                 }`}
               >
                 {tab.label}
@@ -137,7 +138,7 @@ export function ProjectsPage() {
             {filtered.map(p => (
               <div
                 key={p.id}
-                className="grid grid-cols-[1fr_120px_160px_120px_60px] gap-4 items-center px-4 py-3.5 rounded-xl bg-white/80 border border-[#e3eaf7] hover:shadow-sm transition-shadow"
+                className="grid grid-cols-[1fr_120px_160px_120px_60px] gap-4 items-center px-4 py-3.5 rounded-xl bg-white border border-[#e8e4dc] hover:bg-[#fffdf8] transition-colors"
               >
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-slate-800 truncate">{p.name}</div>
@@ -150,22 +151,12 @@ export function ProjectsPage() {
                   {p.updated_at ? new Date(p.updated_at).toLocaleString('zh-CN') : '-'}
                 </span>
                 <div className="flex gap-2">
-                  {p.status === 'done' && p.preview_url && (
-                    <Link
-                      to={`/projects/${p.id}/workspace`}
-                      className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#f5f7fb] text-slate-700 hover:bg-blue-50 hover:text-[#115cff] transition-colors"
-                    >
-                      预览
-                    </Link>
-                  )}
-                  {p.status !== 'done' && (
-                    <Link
-                      to={`/projects/${p.id}/workspace`}
-                      className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#f5f7fb] text-slate-700 hover:bg-blue-50 hover:text-[#115cff] transition-colors"
-                    >
-                      继续
-                    </Link>
-                  )}
+                  <Link
+                    to={`/projects/${p.id}/workspace`}
+                    className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[#e8e4dc] text-[#2b2926] hover:bg-[#fbfaf8] transition-colors"
+                  >
+                    {p.status === 'done' ? '继续编辑' : '继续'}
+                  </Link>
                 </div>
                 <button
                   onClick={() => setDeletingId(p.id)}

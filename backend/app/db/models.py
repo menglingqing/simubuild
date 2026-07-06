@@ -97,3 +97,38 @@ class DataSource(Base):
     columns_json = Column(Text, default="[]")           # JSON: [{"name":"col1","type":"str","sample":["a","b"]}]
     sample_data = Column(Text, default="[]")            # JSON: first 10 rows
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class Dataset(Base):
+    """Business-facing multi-table datasets used by consulting projects."""
+    __tablename__ = "datasets"
+
+    id = Column(String, primary_key=True, default=lambda: "dataset_" + uuid.uuid4().hex[:10])
+    name = Column(String, nullable=False)
+    status = Column(String, default="ready")
+    table_count = Column(Integer, default=0)
+    total_rows = Column(Integer, default=0)
+    date_range_json = Column(Text, default="{}")
+    supported_scenarios_json = Column(Text, default="[]")
+    semantic_summary_json = Column(Text, default="{}")
+    quality_notes_json = Column(Text, default="[]")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+class DatasetTable(Base):
+    """One uploaded CSV table inside a business dataset."""
+    __tablename__ = "dataset_tables"
+
+    id = Column(String, primary_key=True, default=lambda: "dt_" + uuid.uuid4().hex[:10])
+    dataset_id = Column(String, nullable=False)
+    logical_name = Column(String, default="other")
+    business_name = Column(String, default="其他数据表")
+    original_filename = Column(String, nullable=False)
+    file_path = Column(String, nullable=False)
+    file_size = Column(Integer, default=0)
+    row_count = Column(Integer, default=0)
+    columns_json = Column(Text, default="[]")
+    semantic_columns_json = Column(Text, default="[]")
+    sensitive_columns_json = Column(Text, default="[]")
+    sample_data = Column(Text, default="[]")
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))

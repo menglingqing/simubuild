@@ -172,6 +172,65 @@ export interface DataSource {
   created_at?: string
 }
 
+export interface DatasetTable {
+  id: string
+  logical_name: string
+  business_name: string
+  original_filename: string
+  row_count: number
+  file_size: number
+  columns: { name: string; samples: string[] }[]
+  semantic_columns: { column: string; business_name: string }[]
+  sensitive_columns: string[]
+  sample_data?: Record<string, any>[]
+}
+
+export interface Dataset {
+  id: string
+  name: string
+  status: 'ready' | 'needs_mapping' | string
+  table_count: number
+  total_rows: number
+  supported_scenarios: string[]
+  semantic_summary?: {
+    coverage_notes?: string[]
+    missing_context?: string[]
+    sensitive_fields_excluded?: string[]
+  }
+  quality_notes?: string[]
+  tables?: DatasetTable[]
+  created_at?: string
+}
+
+export async function uploadDataset(files: File[], name: string): Promise<Dataset> {
+  const form = new FormData()
+  files.forEach(file => form.append('files', file))
+  form.append('name', name)
+  const res = await fetch(`${BASE}/datasets/upload`, { method: 'POST', body: form })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error(err.detail?.message || 'Upload failed')
+  }
+  return res.json()
+}
+
+export async function listDatasets(): Promise<Dataset[]> {
+  const res = await fetch(`${BASE}/datasets`)
+  if (!res.ok) throw new Error('Failed to fetch datasets')
+  return res.json()
+}
+
+export async function getDataset(id: string): Promise<Dataset> {
+  const res = await fetch(`${BASE}/datasets/${id}`)
+  if (!res.ok) throw new Error('Dataset not found')
+  return res.json()
+}
+
+export async function deleteDataset(id: string): Promise<void> {
+  const res = await fetch(`${BASE}/datasets/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error('Failed to delete dataset')
+}
+
 export async function uploadDataSource(file: File, name: string): Promise<DataSource> {
   const form = new FormData()
   form.append('file', file)

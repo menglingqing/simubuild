@@ -481,7 +481,7 @@ export function WorkspacePage() {
       if (skillName === 'Discovery' && Array.isArray(data.research_events) && data.research_events.length > 0) {
         setMessages(prev => [
           ...prev,
-          ...data.research_events.slice(0, 3).map((event: any) => ({
+          ...data.research_events.map((event: any) => ({
             role: 'agent' as const,
             text: `访谈 ${event.completed}/${event.total}：${event.persona}\n原声：${event.voice}\n初步标签：${(event.analysis_tags || []).join('、')}`,
           })),

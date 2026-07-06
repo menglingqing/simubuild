@@ -10,6 +10,17 @@ from app.services import project_service
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
+def _stored_project_status(project) -> str:
+    """Return the user-facing lifecycle status inferred from persisted artifacts."""
+    try:
+        requirement_spec = json.loads(project.requirement_spec) if project.requirement_spec else {}
+    except Exception:
+        requirement_spec = {}
+    if requirement_spec.get("_artifact_Recommendation") or requirement_spec.get("_artifacts_html"):
+        return "done"
+    return project.status
+
+
 class CreateProjectRequest(BaseModel):
     model_config = ConfigDict(extra="allow")
     prompt: str = Field(..., min_length=5, max_length=5000)
@@ -47,7 +58,7 @@ async def list_projects(db: AsyncSession = Depends(get_db)):
             "id": p.id,
             "name": p.name,
             "prompt": p.prompt[:200],
-            "status": p.status,
+            "status": _stored_project_status(p),
             "preview_url": p.preview_url,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "updated_at": p.updated_at.isoformat() if p.updated_at else None,
@@ -61,14 +72,23 @@ async def get_project(project_id: str, db: AsyncSession = Depends(get_db)):
     project = await project_service.get_project(project_id, db)
     if not project:
         raise HTTPException(status_code=404, detail={"code": "PROJECT_NOT_FOUND", "message": "项目不存在"})
+    conversations = await project_service.list_conversations(project_id, db)
     return {
         "id": project.id,
         "name": project.name,
         "prompt": project.prompt,
-        "status": project.status,
+        "status": _stored_project_status(project),
         "preview_url": project.preview_url,
         "requirement_spec": json.loads(project.requirement_spec) if project.requirement_spec else None,
         "page_blueprint": json.loads(project.page_blueprint) if project.page_blueprint else None,
+        "conversations": [
+            {
+                "role": c.role,
+                "content": c.content,
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+            }
+            for c in conversations
+        ],
         "created_at": project.created_at.isoformat() if project.created_at else None,
         "updated_at": project.updated_at.isoformat() if project.updated_at else None,
     }
@@ -142,6 +162,7 @@ async def clarify_decision(project_id: str, req: ClarifyRequest, db: AsyncSessio
         f"原始需求：{project.prompt}"
     )
     project.prompt = clarification
+    await project_service.add_conversation(project_id, "user", clarification, db)
     await db.commit()
     return {"status": "clarified", "project_id": project_id}
 

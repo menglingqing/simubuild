@@ -31,7 +31,7 @@ export function ProjectList() {
       <div className="text-center py-16">
         <div className="text-3xl mb-3">🚀</div>
         <p className="text-sm text-zinc-500">还没有项目</p>
-        <p className="text-xs text-zinc-400 mt-1">在上方输入需求，创建你的第一个 AI 应用</p>
+        <p className="text-xs text-zinc-400 mt-1">在上方输入需求，创建你的第一个咨询项目</p>
       </div>
     )
   }

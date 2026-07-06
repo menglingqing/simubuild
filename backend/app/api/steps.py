@@ -54,6 +54,76 @@ def _build_research_context(state: BuilderState) -> dict:
     return context
 
 
+def _get_harness_step_for_skill(requirement_spec: dict, step_id: str | None, skill_name: str) -> dict | None:
+    if not step_id:
+        return None
+    harness = (requirement_spec or {}).get("_consulting_harness") or {}
+    for step in harness.get("steps") or []:
+        if step.get("id") != step_id:
+            continue
+        if step.get("skillName") != skill_name:
+            raise ValueError(f"step_id {step_id} does not belong to skill {skill_name}")
+        return step
+    raise ValueError(f"step_id {step_id} was not found in consulting harness")
+
+
+def _mark_harness_step(requirement_spec: dict, step_id: str | None, status: str, artifact: dict | None = None) -> dict | None:
+    if not step_id:
+        return None
+    harness = (requirement_spec or {}).get("_consulting_harness") or {}
+    for step in harness.get("steps") or []:
+        if step.get("id") != step_id:
+            continue
+        step["status"] = status
+        if artifact:
+            if artifact.get("title"):
+                step["artifactTitle"] = artifact["title"]
+            if artifact.get("type"):
+                step["artifactType"] = artifact["type"]
+        requirement_spec["_consulting_harness"] = harness
+        return step
+    return None
+
+
+async def _attach_business_data_context(state: BuilderState, db: AsyncSession) -> BuilderState:
+    if not hasattr(project_service, "get_project"):
+        return state
+    project = await project_service.get_project(state["project_id"], db)
+    if not project or not project.data_source_id:
+        return state
+    requirement_spec = state.get("requirement_spec") or {}
+    try:
+        from app.data_context.service import dataset_to_context
+        from app.db.models import Dataset, DatasetTable, DataSource as DsModel
+        from sqlalchemy import select as sa_select
+
+        dataset_result = await db.execute(sa_select(Dataset).where(Dataset.id == project.data_source_id))
+        dataset = dataset_result.scalar_one_or_none()
+        if dataset:
+            table_result = await db.execute(sa_select(DatasetTable).where(DatasetTable.dataset_id == dataset.id))
+            tables = table_result.scalars().all()
+            requirement_spec["business_data_context"] = dataset_to_context(dataset, tables)
+            state["requirement_spec"] = requirement_spec
+            return state
+
+        ds_result = await db.execute(sa_select(DsModel).where(DsModel.id == project.data_source_id))
+        ds = ds_result.scalar_one_or_none()
+        if ds:
+            requirement_spec["data_source"] = {
+                "id": ds.id,
+                "name": ds.name,
+                "filename": ds.original_filename,
+                "file_path": ds.file_path,
+                "columns": [c["name"] for c in (json.loads(ds.columns_json) if ds.columns_json else [])],
+                "row_count": ds.row_count,
+            }
+            requirement_spec["use_real_data"] = True
+            state["requirement_spec"] = requirement_spec
+    except Exception:
+        return state
+    return state
+
+
 async def _load_state(project_id: str, db: AsyncSession) -> BuilderState:
     """Reconstruct BuilderState from DB."""
     project = await project_service.get_project(project_id, db)
@@ -455,6 +525,17 @@ async def run_skill(
         raise HTTPException(status_code=404, detail={"message": f"Skill not found: {skill_name}"})
 
     state = await _load_state(project_id, db)
+    state = await _attach_business_data_context(state, db)
+    try:
+        expected_step = _get_harness_step_for_skill(state.get("requirement_spec") or {}, step_id, skill_name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail={"message": str(exc)}) from exc
+    if expected_step:
+        req = state.get("requirement_spec") or {}
+        _mark_harness_step(req, expected_step.get("id"), "running")
+        state["requirement_spec"] = req
+        async with async_session() as sdb:
+            await _save_state(state, sdb)
 
     async def persona_call(questions: list[str]) -> list[dict]:
         from app.agents.customer_source import DemoCustomerSource
@@ -477,7 +558,16 @@ async def run_skill(
             ]
         return interviews
 
-    result = await skill.run(state, persona_call=persona_call)
+    try:
+        result = await skill.run(state, persona_call=persona_call)
+    except Exception as exc:
+        if expected_step:
+            req = state.get("requirement_spec") or {}
+            _mark_harness_step(req, expected_step.get("id"), "error")
+            state["requirement_spec"] = req
+            async with async_session() as sdb:
+                await _save_state(state, sdb)
+        raise HTTPException(status_code=500, detail={"message": f"{skill_name} failed: {str(exc)}"}) from exc
 
     # Persist artifact + messages for history restoration
     if result.state.get("requirement_spec") and result.artifact_content:
@@ -491,14 +581,11 @@ async def run_skill(
     step_payload = None
     req = result.state.get("requirement_spec") or {}
     harness = req.get("_consulting_harness", {})
-    if step_id and harness.get("steps"):
-        for step in harness["steps"]:
-            if step.get("id") == step_id:
-                step["status"] = "done"
-                step["artifactTitle"] = result.artifact_title
-                step["artifactType"] = result.artifact_type
-                step_payload = step
-                break
+    if expected_step and harness.get("steps"):
+        step_payload = _mark_harness_step(req, expected_step.get("id"), "done", {
+            "title": result.artifact_title,
+            "type": result.artifact_type,
+        })
         req["_consulting_harness"] = harness
         result.state["requirement_spec"] = req
     if skill_name == "Recommendation" and result.artifact_content:

@@ -7,6 +7,17 @@ interface Props {
   onDelete: (id: string) => void
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  created: '已创建',
+  analyzing: '分析中',
+  architecting: '架构中',
+  coding: '生成中',
+  running: '运行中',
+  modifying: '调整中',
+  done: '已完成',
+  error: '异常',
+}
+
 export function ProjectCard({ project, onDelete }: Props) {
   const statusColor = project.status === 'done' ? 'text-green-400' :
     project.status === 'error' ? 'text-red-400' : 'text-zinc-500'
@@ -32,7 +43,7 @@ export function ProjectCard({ project, onDelete }: Props) {
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium text-zinc-800 truncate">{project.name}</div>
           <div className="flex items-center gap-2 mt-1">
-            <span className={`text-xs ${statusColor}`}>{project.status}</span>
+            <span className={`text-xs ${statusColor}`}>{STATUS_LABEL[project.status] || project.status}</span>
             {project.updated_at && (
               <span className="text-xs text-zinc-400">
                 {new Date(project.updated_at).toLocaleString('zh-CN')}
@@ -41,14 +52,12 @@ export function ProjectCard({ project, onDelete }: Props) {
           </div>
         </div>
         <div className="flex items-center gap-2 ml-4">
-          {project.preview_url && (
-            <Link
-              to={`/projects/${project.id}/workspace`}
-              className="text-xs px-3 py-1.5 bg-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
-            >
-              预览
-            </Link>
-          )}
+          <Link
+            to={`/projects/${project.id}/workspace`}
+            className="text-xs px-3 py-1.5 bg-zinc-100 rounded-lg hover:bg-zinc-200 transition-colors"
+          >
+            {project.status === 'done' ? '继续编辑' : '继续'}
+          </Link>
           <button
             onClick={() => setShowDialog(true)}
             className="text-xs px-3 py-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"

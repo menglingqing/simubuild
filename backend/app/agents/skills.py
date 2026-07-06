@@ -58,6 +58,32 @@ def _render_check_items(items: list[tuple[str, str]]) -> str:
     )
 
 
+def _render_business_data_context(context: dict) -> str:
+    if not context:
+        return ""
+    tables = context.get("tables") or []
+    table_text = "、".join(
+        f"{table.get('business_name', '数据表')}（{table.get('row_count', 0)}行）"
+        for table in tables
+    ) or "待确认"
+    supported = "、".join(context.get("supported_scenarios") or []) or "待确认"
+    coverage = _render_list(context.get("coverage_notes") or [])
+    missing = _render_list(context.get("missing_context") or [])
+    sensitive = "、".join(context.get("sensitive_fields_excluded") or []) or "无"
+    return f"""
+<div class="section data-context">
+<h3>本次可用业务数据</h3>
+<div class="two-col">
+{_render_field("数据集", context.get("dataset_name", ""))}
+{_render_field("已识别表", table_text)}
+{_render_field("可支持判断", supported)}
+{_render_field("已排除敏感字段", sensitive)}
+</div>
+<div class="data-subsection"><span class="kicker">可用边界</span><ul class="question-list">{coverage}</ul></div>
+<div class="data-subsection"><span class="kicker">仍需补充</span><ul class="risk-list">{missing}</ul></div>
+</div>"""
+
+
 def _merge_existing_harness(spec: dict, existing_harness: dict | None) -> dict:
     if existing_harness and "_consulting_harness" not in spec:
         spec["_consulting_harness"] = existing_harness
@@ -121,6 +147,7 @@ def _build_merchandise_scoping_artifact(spec: dict) -> str:
     uncertainties = _as_list(spec.get("key_uncertainties"))
     validation_questions = _as_list(spec.get("validation_questions"))
     next_skills = _as_list(spec.get("recommended_next_skills"))
+    business_data = _render_business_data_context(spec.get("business_data_context", {}))
 
     return f"""<div class="artifact consultation-confirmation">
 <style>
@@ -149,6 +176,7 @@ def _build_merchandise_scoping_artifact(spec: dict) -> str:
 .artifact .risk-list li{{border-left:3px solid #d18b47}}
 .artifact .question-list li{{border-left:3px solid #66785c}}
 .artifact .next-list li{{border-left:3px solid #56637a}}
+.artifact .data-subsection{{margin-top:14px}}
 .artifact .muted{{color:#9aa4b2}}
 @media(max-width:720px){{.artifact{{padding:18px}}.artifact .two-col,.artifact .check-grid{{grid-template-columns:1fr}}.artifact h2{{font-size:23px}}}}
 </style>
@@ -179,6 +207,7 @@ def _build_merchandise_scoping_artifact(spec: dict) -> str:
 {_render_field("当前判断", "需要用顾客反馈验证")}
 </div>
 </div>
+{business_data}
 <div class="section">
 <h3>先按这些判断推进</h3>
 <div class="check-grid">
@@ -211,8 +240,11 @@ class ScopingSkill(ConsultingSkill):
         from app.agents.analyst import run_analyst
         user_profile = get_current_user_profile()
         existing_harness = (state.get("requirement_spec") or {}).get("_consulting_harness")
+        existing_business_data = (state.get("requirement_spec") or {}).get("business_data_context")
         state = await run_analyst(state, on_subagent_progress=None)
         spec = _merge_existing_harness(state.get("requirement_spec", {}), existing_harness)
+        if existing_business_data:
+            spec["business_data_context"] = existing_business_data
         if user_profile["role"] == "merchandise_planner":
             spec = _build_merchandise_scoping_spec(state, spec, user_profile)
             state["requirement_spec"] = spec

@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/projects", tags=["stream"])
 
 
 class ModifyRequest(BaseModel):
-    feedback: str = Field(..., min_length=2, max_length=2000)
+    feedback: str = Field(..., min_length=2, max_length=6000)
 
 
 @router.get("/{project_id}/stream")
@@ -103,13 +103,20 @@ async def modify_project(project_id: str, req: ModifyRequest, db: AsyncSession =
                 except Exception:
                     pass
 
+    requirement_spec = json.loads(project.requirement_spec) if project.requirement_spec else None
+    if requirement_spec is not None:
+        feedback_history = requirement_spec.get("_feedback_history", [])
+        feedback_history.append(req.feedback)
+        requirement_spec["_feedback_history"] = feedback_history[-20:]
+        requirement_spec["_latest_feedback"] = req.feedback
+
     # Build state for modify flow
     from app.core.state import BuilderState
     state: BuilderState = {
         "project_id": project_id,
         "user_input": project.prompt,
         "messages": [{"role": "user", "content": req.feedback}],
-        "requirement_spec": json.loads(project.requirement_spec) if project.requirement_spec else None,
+        "requirement_spec": requirement_spec,
         "page_blueprint": json.loads(project.page_blueprint) if project.page_blueprint else None,
         "generated_files": generated_files,
         "modification_request": req.feedback,
@@ -121,6 +128,8 @@ async def modify_project(project_id: str, req: ModifyRequest, db: AsyncSession =
         "error": None,
         "iteration_count": 0,
         "log_messages": [],
+        "active_agents": None,
+        "feedback_chain": [],
     }
 
     # Run Editor agent then sandbox update synchronously
@@ -136,6 +145,7 @@ async def modify_project(project_id: str, req: ModifyRequest, db: AsyncSession =
             project_id=project_id,
             status=state.get("status", "done"),
             preview_url=state.get("preview_url"),
+            requirement_spec=json.dumps(state["requirement_spec"], ensure_ascii=False) if state.get("requirement_spec") else None,
             db=db,
         )
 

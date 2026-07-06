@@ -27,12 +27,14 @@ async def _seed_marketplace():
     import json
     from sqlalchemy import select
     from app.db.models import MarketplaceItem
+    from app.agents.templates import TEMPLATES
+    from app.services.marketplace_deletions import load_deleted_marketplace_ids
 
     SEEDS = [
         # ── Consulting Skills (type=skill) ──
-        {"id": "skill_scoping", "type": "skill", "name": "界定问题",
-         "desc": "Socratic 决策树引导 + 需求澄清，输出结构化咨询项目章程。顾问工作流第一步。",
-         "tags": ["咨询", "决策", "界定", "Socratic"], "icon": "🎯",
+        {"id": "skill_scoping", "type": "skill", "name": "确认咨询任务",
+         "desc": "根据当前账号岗位确认本次服装业务咨询任务，输出清晰的任务确认结果。",
+         "tags": ["咨询", "任务确认", "商品企划", "服装"], "icon": "🎯",
          "schema": {"role": "analyst", "input_fields": ["user_input"], "output_fields": ["requirement_spec"]}},
         {"id": "skill_discovery", "type": "skill", "name": "仿真调研",
          "desc": "并行派发 8 位仿真顾客进行消费者访谈，收集购买决策原声和感知因子。",
@@ -112,12 +114,31 @@ async def _seed_marketplace():
          "tags": ["看板", "交互", "可视化"], "icon": "📊", "schema": {}},
     ]
 
+    deleted_seed_ids = load_deleted_marketplace_ids()
     async with async_session() as db:
         for seed in SEEDS:
+            if seed["id"] in deleted_seed_ids:
+                continue
+            if seed["id"] in TEMPLATES:
+                tpl = TEMPLATES[seed["id"]]
+                seed["schema"] = {
+                    "architecture": tpl.get("architecture"),
+                    "interaction_model": tpl.get("interaction_model"),
+                    "structure": tpl.get("structure"),
+                }
             existing = await db.execute(
                 select(MarketplaceItem).where(MarketplaceItem.id == seed["id"])
             )
-            if existing.scalar_one_or_none():
+            existing_item = existing.scalar_one_or_none()
+            if existing_item:
+                if seed["id"] == "skill_scoping" and existing_item.author == "SimuBuild":
+                    existing_item.name = seed["name"]
+                    existing_item.description = seed["desc"]
+                    existing_item.tags = json.dumps(seed["tags"], ensure_ascii=False)
+                if seed["id"] in TEMPLATES and existing_item.author == "SimuBuild":
+                    existing_item.schema_json = json.dumps(seed["schema"], ensure_ascii=False)
+                    existing_item.description = seed["desc"]
+                    existing_item.tags = json.dumps(seed["tags"], ensure_ascii=False)
                 continue
             item = MarketplaceItem(
                 id=seed["id"],

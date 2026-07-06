@@ -1,97 +1,216 @@
 import { Link, useLocation } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import {
+  ChevronDown,
+  ChevronLeft,
+  Database,
+  FileText,
+  Folder,
+  Plus,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react'
 
-const NAV_ITEMS = [
-  { href: '/', label: '工作台', icon: 'home', match: '/' },
-  { href: '/marketplace', label: '技能 · 工具 · 模板', icon: 'compass', match: '/marketplace' },
-  { href: '/projects', label: '我的项目', icon: 'folder', match: '/projects' },
-  { href: '#', label: '知识库', icon: 'book', match: null },
-  { href: '#', label: '设置', icon: 'gear', match: null },
+type NavItem = {
+  href: string
+  label: string
+  icon: LucideIcon
+  match: string
+}
+
+const CAPABILITY_NAV: NavItem[] = [
+  { href: '/skills', label: '技能', icon: Sparkles, match: '/skills' },
+  { href: '/templates', label: '模板', icon: FileText, match: '/templates' },
+  { href: '/projects', label: '项目', icon: Folder, match: '/projects' },
+  { href: '/business-data', label: '业务数据', icon: Database, match: '/business-data' },
 ]
 
-function NavIcon({ name, className = '' }: { name: string; className?: string }) {
-  const cls = `w-[22px] h-[22px] ${className}`
-  switch (name) {
-    case 'home': return <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-    case 'compass': return <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-    case 'folder': return <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-    case 'grid': return <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-    case 'book': return <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
-    case 'gear': return <svg className={cls} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-    default: return <span>{name}</span>
-  }
+function isActive(pathname: string, item: NavItem) {
+  return pathname === item.match || pathname.startsWith(`${item.match}/`)
+}
+
+function LogoMark() {
+  return (
+    <span className="relative block h-8 w-8 rounded-[10px] bg-[#111411] shadow-[0_10px_20px_rgba(32,28,22,0.12)]">
+      <span className="absolute -bottom-1 -left-1 h-2.5 w-2.5 rounded-full bg-[#f6ad18]" />
+    </span>
+  )
+}
+
+function NavLink({
+  item,
+  active,
+  collapsed,
+}: {
+  item: NavItem
+  active: boolean
+  collapsed: boolean
+}) {
+  const Icon = item.icon
+  const className = collapsed
+    ? `group relative grid h-11 w-11 place-items-center rounded-[13px] transition ${
+        active ? 'bg-[#fff2d6] text-[#e99a12]' : 'text-[#3f3d39] hover:bg-[#f8f4ed] hover:text-[#171713]'
+      }`
+    : `group flex h-11 items-center gap-3 rounded-[11px] px-4 text-[15px] transition ${
+        active ? 'bg-[#fff2d6] font-semibold text-[#2b2926]' : 'text-[#55514b] hover:bg-[#f8f4ed]'
+      }`
+
+  return (
+    <Link to={item.href} className={className} aria-label={collapsed ? item.label : undefined}>
+      {active && collapsed && <span className="absolute -left-[18px] h-7 w-1 rounded-r-full bg-[#f6ad18]" />}
+      {!collapsed && active && <span className="-ml-2 h-5 w-1 rounded-full bg-[#f6ad18]" />}
+      <span
+        className={
+          collapsed
+            ? 'grid h-6 w-6 place-items-center'
+            : `grid h-6 w-6 place-items-center ${active ? 'text-[#f0a316]' : 'text-[#34322f]'}`
+        }
+      >
+        <Icon size={collapsed ? 20 : 19} strokeWidth={active ? 2.15 : 1.85} />
+      </span>
+      {!collapsed && <span>{item.label}</span>}
+      {collapsed && (
+        <span className="pointer-events-none absolute left-[54px] z-30 rounded-[8px] border border-[#e6e0d6] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3b3730] opacity-0 shadow-[0_12px_30px_rgba(45,36,22,0.12)] transition group-hover:translate-x-1 group-hover:opacity-100">
+          {item.label}
+        </span>
+      )}
+    </Link>
+  )
+}
+
+function getTitle(pathname: string) {
+  if (pathname === '/') return '新建咨询'
+  if (pathname.startsWith('/projects')) return '项目'
+  if (pathname.startsWith('/services')) return '咨询服务'
+  if (pathname.startsWith('/skills')) return '技能'
+  if (pathname.startsWith('/templates')) return '模板'
+  if (pathname.startsWith('/business-data')) return '业务数据'
+  if (pathname.startsWith('/marketplace')) return '能力中心'
+  return ''
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
+  const isHome = pathname === '/'
+  const [collapsed, setCollapsed] = useState(() => new URLSearchParams(window.location.search).get('nav') === 'collapsed')
+  const [accountOpen, setAccountOpen] = useState(false)
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#f5f8ff]">
-      {/* ── Sidebar ── */}
-      <aside className="w-[240px] shrink-0 flex flex-col border-r border-[#e3eaf7] bg-white/80 backdrop-blur-xl">
-        {/* Brand */}
-        <div className="flex items-center gap-3 px-5 h-[88px] border-b border-[#e3eaf7]">
-          <div className="grid place-items-center w-8 h-8 rounded-[10px] text-white bg-gradient-to-br from-[#763cff] to-[#bb57ff] shadow-lg shadow-purple-300/30">
-            <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-          </div>
-          <div>
-            <strong className="block text-[18px] tracking-tight text-slate-800">SimuBuild</strong>
-            <span className="block mt-0.5 text-[13px] text-slate-400">先仿真 · 再决策</span>
-          </div>
+    <div className="flex h-screen overflow-hidden bg-[#fbfaf8] text-[#242321]">
+      <aside
+        className={`relative z-20 flex shrink-0 flex-col border-r border-[#e8e2d8] bg-white/95 shadow-[12px_0_40px_rgba(60,50,35,0.04)] backdrop-blur-xl transition-[width] duration-300 ${
+          collapsed ? 'w-[76px]' : 'w-[232px]'
+        }`}
+      >
+        <div className={`flex h-[86px] items-center ${collapsed ? 'justify-center' : 'justify-between px-5'}`}>
+          <button
+            type="button"
+            onClick={() => collapsed && setCollapsed(false)}
+            className={`flex items-center gap-3 rounded-[12px] text-left ${collapsed ? 'cursor-pointer' : 'cursor-default'}`}
+            aria-label={collapsed ? '展开导航' : 'PLM'}
+          >
+            <LogoMark />
+            {!collapsed && <span className="text-[26px] font-semibold tracking-[-0.05em] text-[#171713]">PLM</span>}
+          </button>
+
+          {!collapsed && (
+            <button
+              type="button"
+              onClick={() => setCollapsed(true)}
+              className="grid h-8 w-8 place-items-center rounded-[10px] border border-[#e7e1d8] text-[#5d5850] transition hover:bg-[#f8f4ed] hover:text-[#191815]"
+              aria-label="收起导航"
+            >
+              <ChevronLeft size={18} strokeWidth={1.9} />
+            </button>
+          )}
         </div>
 
-        {/* Nav */}
-        <nav className="grid gap-2 p-5">
-          {NAV_ITEMS.map(item => {
-            const active = item.match ? pathname === item.match || pathname.startsWith(item.match + '/') : false
-            return (
-              <Link
-                key={item.label}
-                to={item.href}
-                className={`flex items-center gap-3.5 min-h-[52px] px-3 rounded-[10px] font-semibold text-sm transition-colors
-                  ${active
-                    ? 'text-[#075bff] bg-blue-50'
-                    : 'text-slate-700 hover:bg-slate-50'
-                  }`}
-              >
-                <NavIcon name={item.icon} />
-                <span>{item.label}</span>
-              </Link>
-            )
-          })}
+        <div className={collapsed ? 'px-4' : 'px-4'}>
+          {collapsed ? (
+            <Link
+              to="/"
+              className={`grid h-11 w-11 place-items-center rounded-full text-[22px] font-medium shadow-[0_14px_28px_rgba(28,24,18,0.14)] transition ${
+                isHome ? 'bg-[#161512] text-white' : 'bg-white text-[#2b2926] hover:bg-[#fffaf1]'
+              }`}
+              aria-label="新建会话"
+            >
+              <Plus size={21} strokeWidth={2.15} />
+            </Link>
+          ) : (
+            <Link
+              to="/"
+              className={`flex h-[46px] items-center justify-center gap-2 rounded-[12px] border text-[15px] font-semibold shadow-[0_10px_24px_rgba(42,35,24,0.04)] transition ${
+                isHome
+                  ? 'border-[#e7c36f] bg-[#fff2d6] text-[#2b2926]'
+                  : 'border-[#e6e0d6] bg-white text-[#2b2926] hover:bg-[#fffaf1]'
+              }`}
+            >
+              <Plus size={18} strokeWidth={2.25} className="text-[#f3a816]" />
+              新建会话
+            </Link>
+          )}
+        </div>
+
+        <nav className={`mt-6 grid gap-1.5 ${collapsed ? 'justify-center px-4' : 'px-4'}`}>
+          {CAPABILITY_NAV.map(item => (
+            <NavLink key={item.label} item={item} active={isActive(pathname, item)} collapsed={collapsed} />
+          ))}
         </nav>
 
         <div className="flex-1" />
 
-        {/* Footer card */}
-        <div className="m-5 p-5 border border-[#e3eaf7] rounded-[10px] bg-gradient-to-br from-[#f4f9ff] to-[#f0edff]">
-          <strong className="block text-[18px] tracking-tight text-slate-800">SimuBuild</strong>
-          <span className="block mt-0.5 text-[13px] text-slate-400">先仿真 · 再决策</span>
+        <div className={collapsed ? 'relative px-4 pb-5' : 'relative px-4 pb-5'}>
+          <button
+            type="button"
+            onClick={() => setAccountOpen(open => !open)}
+            className={
+              collapsed
+                ? 'grid h-11 w-11 place-items-center rounded-full bg-[#e3534d] text-[15px] font-semibold text-white shadow-[0_12px_28px_rgba(142,51,45,0.2)] transition hover:bg-[#d74842]'
+                : 'flex h-[50px] w-full items-center gap-3 rounded-[14px] border border-[#eee6dc] bg-[#fffaf1] py-1 pl-1 pr-3 text-left shadow-[0_12px_30px_rgba(51,40,25,0.06)] transition hover:border-[#e5d4b5] hover:bg-white'
+            }
+            aria-expanded={accountOpen}
+            aria-label="打开用户菜单"
+          >
+            <span className={collapsed ? '' : 'grid h-10 w-10 place-items-center rounded-full bg-[#e3534d] text-[15px] font-semibold text-white shadow-[0_10px_24px_rgba(142,51,45,0.16)]'}>
+              L
+            </span>
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold tracking-[-0.01em] text-[#2b2926]">
+                    lingqing meng
+                  </span>
+                </span>
+                <ChevronDown size={16} strokeWidth={1.8} className={`shrink-0 text-[#5f5a52] transition ${accountOpen ? 'rotate-180' : ''}`} />
+              </>
+            )}
+          </button>
+
+          {accountOpen && (
+            <div
+              className={`absolute z-40 w-[188px] rounded-[14px] border border-[#eee6dc] bg-white/95 p-2 text-sm text-[#3a352e] shadow-[0_22px_50px_rgba(56,43,24,0.16)] backdrop-blur-2xl ${
+                collapsed ? 'bottom-5 left-[62px]' : 'bottom-[74px] left-4'
+              }`}
+            >
+              <button className="block w-full rounded-[10px] px-3 py-2 text-left hover:bg-[#f8f4ed]">账户设置</button>
+              <button className="block w-full rounded-[10px] px-3 py-2 text-left hover:bg-[#f8f4ed]">团队空间</button>
+              <button className="block w-full rounded-[10px] px-3 py-2 text-left text-[#a24a43] hover:bg-[#fff2f0]">退出登录</button>
+            </div>
+          )}
         </div>
       </aside>
 
-      {/* ── Main ── */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Topbar */}
-        <header className="flex items-center justify-between h-14 px-6 border-b border-[#e3eaf7] bg-white/80 backdrop-blur-xl">
-          <div className="font-bold text-sm text-slate-700">
-            {pathname === '/' ? '工作台' : pathname === '/projects' ? '我的项目' : pathname.startsWith('/marketplace') ? '广场' : ''}
-          </div>
-          <div className="flex items-center gap-5">
-            <div className="relative w-6 h-6 text-slate-400">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>
-              <div className="absolute -top-0.5 -right-0.5 w-[7px] h-[7px] rounded-full bg-red-500" />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {!isHome && (
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#e8e4dc] bg-white px-7">
+            <div className="text-sm font-semibold">{getTitle(pathname)}</div>
+            <div className="flex items-center gap-3 text-sm text-[#68625b]">
+              <button className="rounded-[8px] px-3 py-1.5 hover:bg-[#fbfaf8]">反馈</button>
+              <button className="rounded-[8px] px-3 py-1.5 hover:bg-[#fbfaf8]">帮助</button>
             </div>
-            <div className="grid place-items-center w-9 h-9 rounded-full bg-gradient-to-br from-blue-100 to-indigo-50 text-[#2446c7] font-extrabold text-sm">
-              A
-            </div>
-          </div>
-        </header>
-
-        {/* Content */}
-        <main className="flex-1 overflow-auto">
-          {children}
-        </main>
+          </header>
+        )}
+        <main className="min-h-0 flex-1 overflow-auto">{children}</main>
       </div>
     </div>
   )
